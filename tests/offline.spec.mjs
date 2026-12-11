@@ -1,0 +1,41 @@
+import { test, expect } from '@playwright/test'
+import { build, preview } from 'vite'
+
+test('la compilación reabre el generador sin red solo con la sesión ya autorizada', async ({ page, context }) => {
+  test.setTimeout(60_000)
+  const outDir = '.tmp/offline-test'
+  await build({
+    logLevel: 'error', build: { outDir },
+    define: {
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://auth.qr.test'),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('demo-local'),
+    },
+  })
+  const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 5194, strictPort: true } })
+  try {
+    const user = { id: 'a6c8556a-b538-4374-8bff-27811d4b3b76', email: 'demo@qr.test', role: 'authenticated' }
+    await page.route('https://auth.qr.test/**', async route => {
+      const isToken = route.request().url().includes('/auth/v1/token')
+      await route.fulfill({ json: isToken ? {
+        access_token: crypto.randomUUID(), token_type: 'bearer', refresh_token: crypto.randomUUID(),
+        expires_in: 3600, user,
+      } : [{ user_id: user.id }] })
+    })
+    await page.goto('http://127.0.0.1:5194/')
+    await page.evaluate(async () => { await navigator.serviceWorker.ready })
+    await page.getByLabel('Correo electrónico').fill(user.email)
+    await page.getByLabel('Contraseña', { exact: true }).fill('solo-local')
+    await page.getByRole('button', { name: 'Iniciar sesión' }).click()
+    await expect(page.getByText('Cerrar sesión')).toBeVisible()
+    await context.setOffline(true)
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Generación por lotes' })).toBeVisible()
+    await page.getByLabel('Archivos de fondo').setInputFiles(['src/assets/atardecer.webp', 'tests/fixtures/costa.webp'])
+    await page.getByLabel('Archivo QR', { exact: true }).setInputFiles('tests/fixtures/qr.png')
+    await expect(page.getByRole('button', { name: 'Generar lote · 30 PNG' })).toBeEnabled()
+    await page.evaluate(() => localStorage.removeItem('generador-qr:verified'))
+    await page.reload()
+    await expect(page.getByRole('alert')).toContainText('Conéctate')
+    await expect(page.getByText('Cerrar sesión')).toHaveCount(0)
+  } finally { await server.close() }
+})

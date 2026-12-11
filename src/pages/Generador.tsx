@@ -1,0 +1,268 @@
+import { useEffect, useState } from 'react'
+import { Check, CloudCheck, CloudOff, ImagePlus, Images, LoaderCircle, LogOut, ScanQrCode, ShieldCheck, X } from 'lucide-react'
+import Biblioteca from './Biblioteca'
+import { ImportZone } from '../components/ImportZone'
+import { Preview, useBlobUrl, type Output } from '../components/Preview'
+import { signOut } from '../lib/auth'
+import { compose, exportPng, importImage, loadImage } from '../lib/canvas'
+import { prepareQr, verifyScan } from '../lib/qr'
+import { BatchControls } from '../components/BatchControls'
+import { BatchGallery } from '../components/BatchGallery'
+import { useBatch } from '../lib/useBatch'
+import type { BatchSettings } from '../types/batch'
+import './generador.css'
+import './lotes.css'
+
+type Background = { file: File; image: HTMLImageElement; id: string }
+type Qr = { file: File; canvas?: HTMLCanvasElement }
+
+function Thumbnail({ item, active, disabled, select, remove }: {
+  item: Background
+  active: boolean
+  disabled: boolean
+  select: () => void
+  remove: () => void
+}) {
+  const url = useBlobUrl(item.file)
+  return (
+    <div className="thumbnail">
+      <button type="button" className="choose-bg" onClick={select} disabled={disabled}
+        aria-label={`Usar ${item.file.name}`} aria-pressed={active} title={item.file.name}>
+        <img alt="" src={url} />
+        {active && <Check size={15} strokeWidth={3} aria-hidden="true" />}
+      </button>
+      <button type="button" className="remove-bg" disabled={disabled} onClick={remove}
+        aria-label={`Quitar ${item.file.name}`}><X size={14} aria-hidden="true" /></button>
+    </div>
+  )
+}
+
+export default function Generador({ email, ownerId }: { email: string; ownerId: string }) {
+  const batch = useBatch(ownerId)
+  const { uploads } = batch
+  const [library, setLibrary] = useState(location.hash === '#biblioteca')
+  const [revision, setRevision] = useState(0)
+  useEffect(() => {
+    const navigate = () => {
+      setLibrary(location.hash === '#biblioteca')
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
+  useEffect(() => {
+    const timer = setTimeout(() => setRevision(uploads.revision), 850)
+    return () => clearTimeout(timer)
+  }, [uploads.revision])
+  const [single, setSingle] = useState(false)
+  const [settings, setSettings] = useState<BatchSettings>({ level: 'Medio', height: 1080, count: 15 })
+  const [reference, setReference] = useState<File>()
+  const [loadingRef, setLoadingRef] = useState(false)
+  const referenceUrl = useBlobUrl(reference)
+  const [backgrounds, setBackgrounds] = useState<Background[]>([])
+  const [selected, setSelected] = useState<Background>()
+  const [qr, setQr] = useState<Qr>()
+  const [output, setOutput] = useState<Output>()
+  const [loadingBg, setLoadingBg] = useState(false)
+  const [loadingQr, setLoadingQr] = useState(false)
+  const [generating, setGenerating] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const [error, setError] = useState<string>()
+  const qrUrl = useBlobUrl(qr?.file)
+  const locked = generating || batch.running
+  const busy = locked || loadingBg || loadingQr || loadingRef
+  const ready = backgrounds.length >= 2 && !!qr && !!selected
+
+  async function exit() {
+    setLeaving(true)
+    setError(await signOut())
+    setLeaving(false)
+  }
+
+  function clearOutput() {
+    setOutput(undefined)
+    setError(undefined)
+  }
+
+  async function addBackgrounds(files: File[]) {
+    setLoadingBg(true)
+    try {
+      const additions: Background[] = []
+      for (const file of files) {
+        const image = await importImage(file, 'background')
+        additions.push({ file, image, id: crypto.randomUUID() })
+      }
+      setBackgrounds([...backgrounds, ...additions])
+      if (!selected) setSelected(additions[0])
+      clearOutput()
+    } finally {
+      setLoadingBg(false)
+    }
+  }
+
+  async function addQr([file]: File[]) {
+    setLoadingQr(true)
+    try {
+      const image = await importImage(file, 'qr')
+      setQr({ file, canvas: single ? prepareQr(image) : undefined })
+      clearOutput()
+    } finally {
+      setLoadingQr(false)
+    }
+  }
+
+  async function addReference([file]: File[]) {
+    setLoadingRef(true)
+    try {
+      await loadImage(file)
+      setReference(file)
+    } finally { setLoadingRef(false) }
+  }
+
+  function removeBackground(item: Background) {
+    const next = backgrounds.filter(bg => bg !== item)
+    setBackgrounds(next)
+    if (selected === item) setSelected(next[0])
+    clearOutput()
+  }
+
+  async function generate() {
+    if (!ready || busy) return
+    setGenerating(true)
+    clearOutput()
+    try {
+      const canvas = compose(selected.image, qr.canvas ?? prepareQr(await importImage(qr.file, 'qr')))
+      const scan = verifyScan(canvas)
+      const png = await exportPng(canvas)
+      setOutput({ png, scan, name: `prueba-qr-${Date.now()}.png` })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo generar la imagen.')
+    } finally {
+      setGenerating(false)
+    }
+  }
+
+  return (
+    <div className="studio">
+      <header className="studio-header">
+        <div className="studio-inner flex items-center justify-between gap-4">
+          <div className="brand flex items-center gap-2.5">
+            <img src="/marca.svg" alt="" width="31" height="31" />
+            <span>Generador QR</span>
+          </div>
+          <div className="account flex min-w-0 items-center">
+            <span className="truncate">{email}</span>
+            <button type="button" disabled={leaving} onClick={exit} aria-label="Cerrar sesión">
+              <LogOut size={17} aria-hidden="true" /> <span>Cerrar sesión</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="studio-inner studio-bar">
+        <nav aria-label="Principal">
+          <a href="#generador" aria-current={!library ? 'page' : undefined}><ScanQrCode size={17} />Generador</a>
+          <a href="#biblioteca" aria-current={library ? 'page' : undefined}><Images size={17} />Biblioteca</a>
+        </nav>
+        <div className="sync-status" role="status">
+          {!uploads.online ? <CloudOff size={16} /> : uploads.busy
+            ? <LoaderCircle size={16} className="animate-spin" /> : uploads.pending ? <CloudOff size={16} /> : <CloudCheck size={16} />}
+          {!uploads.online ? 'Sin conexión' : uploads.busy ? 'Subiendo' : uploads.pending ? 'Subida pausada' : 'Nube privada'}
+          {uploads.pending > 0 && <span>· {uploads.pending} {uploads.pending === 1 ? 'pendiente' : 'pendientes'}</span>}
+          {uploads.online && !uploads.busy && uploads.pending > 0 &&
+            <button type="button" onClick={uploads.retry}>Reintentar subida</button>}
+        </div>
+      </div>
+      {library && <Biblioteca ownerId={ownerId} revision={revision} onDeleted={batch.remove} />}
+      <main className="studio-inner" hidden={library}>
+        <div className="studio-heading mode-heading">
+          <div>
+            <h1>{single ? 'Composición de prueba' : 'Generación por lotes'}</h1>
+            <p>{single ? 'Elige un fondo para combinarlo con tu QR y comprobar su lectura.'
+              : 'Crea variantes de tus fotos y comprueba la lectura de cada QR.'}</p>
+          </div>
+          <div role="group" aria-label="Modo de generación" className="mode-switch">
+            <button type="button" disabled={busy} aria-pressed={!single} onClick={() => setSingle(false)}>Lote</button>
+            <button type="button" disabled={busy} aria-pressed={single} onClick={() => setSingle(true)}>Prueba individual</button>
+          </div>
+        </div>
+
+        <div className="workbench">
+          <div className="sources">
+            <section aria-labelledby="background-heading">
+              <div className="section-heading">
+                <h2 id="background-heading">Imágenes de fondo</h2>
+                <span className="file-count">{backgrounds.length} de 5</span>
+              </div>
+              <ImportZone kind="background" remaining={5 - backgrounds.length} busy={loadingBg}
+                disabled={locked} onImport={addBackgrounds} />
+              {backgrounds.length > 0 && (
+                <>
+                  <div className="thumbs">
+                    {backgrounds.map(item => (
+                      <Thumbnail key={item.id} item={item} active={single && selected === item} disabled={locked || loadingBg}
+                        select={() => { if (selected !== item) { setSelected(item); clearOutput() } }}
+                        remove={() => removeBackground(item)} />
+                    ))}
+                  </div>
+                  <p className="source-hint">
+                    {backgrounds.length === 1 ? 'Agrega un fondo más para continuar.' : single
+                      ? 'Selecciona la foto que quieres probar.' : 'Se usarán todos los fondos del lote.'}
+                  </p>
+                </>
+              )}
+            </section>
+
+            <section aria-labelledby="qr-heading">
+              <div className="section-heading">
+                <h2 id="qr-heading">Código QR</h2>
+                {qr && <button type="button" className="remove-qr" disabled={loadingQr || locked}
+                  onClick={() => { setQr(undefined); clearOutput() }}><X size={15} aria-hidden="true" /> Quitar QR</button>}
+              </div>
+              <ImportZone kind="qr" remaining={1} busy={loadingQr} disabled={locked} onImport={addQr}>
+                {qr && (
+                  <>
+                    <img className="qr-thumb" alt="QR importado" src={qrUrl} />
+                    <div className="min-w-0"><p className="truncate">{qr.file.name}</p><strong>Cambiar archivo</strong></div>
+                  </>
+                )}
+              </ImportZone>
+            </section>
+
+            {!single && <section className="reference">
+              <div className="section-heading">
+                <h2>Referencia visual</h2>
+                {reference ? <button type="button" className="remove-qr" disabled={busy}
+                  onClick={() => setReference(undefined)}><X size={15} /> Quitar referencia</button>
+                  : <span className="source-hint">Opcional</span>}
+              </div>
+              <ImportZone kind="reference" remaining={1} busy={loadingRef} disabled={locked} onImport={addReference}>
+                {reference && <>
+                  <img className="qr-thumb" src={referenceUrl} alt="Referencia de color y encuadre" />
+                  <div className="min-w-0"><p className="truncate">{reference.name}</p><strong>Cambiar referencia</strong></div>
+                </>}
+              </ImportZone>
+            </section>}
+            {single && <button type="button" className="primary-button" disabled={busy || !ready} onClick={generate}>
+              {generating ? <LoaderCircle className="motion-safe:animate-spin" size={20} aria-hidden="true" />
+                : <ImagePlus size={20} aria-hidden="true" />}
+              {generating ? 'Generando…' : 'Generar prueba'}
+            </button>}
+            {error && <p role="alert" className="import-error">{error}</p>}
+            <p className="privacy-note"><ShieldCheck size={16} aria-hidden="true" /> {single
+              ? 'La prueba se queda en este dispositivo.'
+              : 'Solo los resultados del lote se suben a tu biblioteca privada.'}</p>
+          </div>
+
+          {single ? <Preview background={selected?.file} output={output} />
+            : <BatchControls batch={batch} settings={settings} change={setSettings}
+                backgrounds={backgrounds.length} disabled={busy || !ready}
+                generate={() => {
+                  if (ready && !busy) batch.start({ ...settings, backgrounds: backgrounds.map(v => v.file), qr: qr.file, reference })
+                }} />}
+        </div>
+        {!single && <BatchGallery batch={batch} ownerId={ownerId} />}
+      </main>
+    </div>
+  )
+}

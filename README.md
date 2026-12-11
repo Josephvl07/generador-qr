@@ -1,0 +1,156 @@
+# Generador QR
+
+Aplicación privada para componer PNG a partir de fondos y un QR ya creado. El procesamiento ocurre en el navegador. Solo los resultados de los lotes, sus miniaturas y metadatos pasan a Supabase. El QR original, los fondos, la referencia y las pruebas individuales se quedan en el dispositivo.
+
+[Capturas del flujo](docs/fase-4/README.md) · [Configurar Supabase](#conectar-una-cuenta-real) · [Secrets de GitHub](#secrets-de-github)
+
+## Ejecutar en local
+
+Usa Node.js 24. Ejecuta `npm ci`, [configura Supabase](#conectar-una-cuenta-real) y arranca el proyecto con `npm run dev`. Abre la dirección que indique Vite. Sin configuración de Supabase solo se muestra el acceso bloqueado. El servidor simulado de Playwright se limita a las pruebas.
+
+## Biblioteca y sincronización
+
+Cada variante se guarda en IndexedDB antes de comenzar la subida. La cola trabaja de una en una y guarda el PNG en `images/<UUID>/AAAA-MM/<nombre>.png` y su miniatura privada en `images/<UUID>/AAAA-MM/miniaturas/<nombre>.jpg`. El mes se calcula en UTC. La fila se registra al finalizar ambas subidas. Cada reintento conserva el ID, la ruta y la semilla.
+
+Tras un fallo de red se hacen hasta dos reintentos adicionales. Si la conexión se pierde o los intentos se agotan, la imagen queda con `pending_upload=true`. La cola se reactiva al volver la conexión, al abrir la app con la misma cuenta o al pulsar **Reintentar subida**. Evita borrar los datos del navegador mientras tengas pendientes. Los lotes antiguos de la fase 3 que carecen de esa marca se conservan solo en el dispositivo.
+
+En **Biblioteca** desplázate para cargar grupos de 20, ordenados de más reciente a más antiguo. Los filtros de nivel y fecha se pueden combinar. La fecha corresponde al día local del dispositivo. Abre una miniatura para ver la imagen completa y los metadatos.
+
+- **Descargar PNG** guarda el archivo original. En móvil, si el navegador admite compartir archivos por HTTPS, abre el panel del sistema. Elige la acción de guardar que ofrezca el dispositivo. Si la API no está disponible se inicia la descarga directa.
+- **Descargar todas** recorre las páginas con los filtros activos y entrega cada PNG por separado. En escritorio puede hacer falta permitir varias descargas. En móvil cada apertura del panel nativo requiere un toque. Cancelar conserva la imagen actual.
+- **Borrar** pide confirmación y elimina el PNG, la miniatura, la fila y la copia local del dispositivo actual. Si se corta la conexión después de borrar los archivos, abre la ficha y vuelve a pulsar **Borrar** para terminar. Las descargas externas y las copias locales de otros dispositivos permanecen en ellos.
+
+## Generar un lote
+
+1. Abre **Lote** y selecciona de 2 a 5 fondos y un PNG de QR. Puedes arrastrarlos. El lado menor debe medir al menos 1080 px en cada fondo y 300 px en el QR.
+2. Si quieres orientar el encuadre y el color, importa una referencia visual. Su proporción, centro de contraste, luminosidad y paleta guían el recorte y los tonos. Sin referencia, el motor analiza cada fondo. No se transfieren personas ni objetos entre imágenes.
+3. Selecciona el formato cuadrado de 1080 × 1080 o el vertical de 1080 × 1920. Elige Conservador, Medio o Agresivo y de 10 a 20 imágenes por fondo. Por defecto son 15 PNG por fondo en nivel Medio y formato cuadrado. Tres fondos producirán 45 PNG.
+4. Pulsa **Generar lote**. La barra avanza después de guardar cada archivo. Mantén abierta la pestaña hasta terminar. Si la cierras, se conservan las variantes ya guardadas.
+5. En **Lotes en este dispositivo**, selecciona una miniatura para revisar sus medidas, semilla, fusión y resultados de lectura. Usa **Descargar PNG** para guardar el original. La galería conserva los lotes en el mismo perfil de navegador y dispositivo. Borrar sus datos de navegación puede eliminarlos.
+
+### Cómo interpretar los resultados
+
+El Worker usa OffscreenCanvas, ajusta el recorte al formato y aplica las transformaciones del fondo por separado. La rotación del QR está limitada a 3°. En vertical se sitúa su centro en el tercio central. Si el QR es más alto que los 640 px de esa franja, se centra en su eje vertical.
+
+| Nivel | Ancho del QR con margen | Opacidad | Fusión habitual |
+| --- | --- | --- | --- |
+| Conservador | 60–70 % | 100 % | Normal |
+| Medio | 45–60 % | 85–95 % | Overlay o multiply |
+| Agresivo | 35–50 % | 70–85 % | Overlay o soft-light |
+
+En regiones de luminancia inferior a 80, el motor aclara un recorte suavizado del fondo y coloca módulos claros con fusión normal. En las intermedias usa overlay para Medio y Agresivo. Por encima de 170 elige multiply para Medio y soft-light para Agresivo. El degradado de Agresivo alcanza una opacidad máxima del 6,5 % y no añade figuras densas. Se conserva la corrección de errores del PNG de origen. Para obtener nivel H, importa un código que ya tenga esa corrección.
+
+**Legible** indica que jsQR recuperó el contenido original a 250 o 200 px. Cada tamaño se comprueba por separado. Si ambos fallan, el motor aumenta el tamaño, el contraste y la opacidad hasta tres veces dentro del nivel. **Falló** identifica resultados para revisión manual.
+
+**Distancia mínima** compara el dHash de 64 bits del PNG terminado con todos los ya aceptados en ese lote, incluso de otros fondos. La primera variante carece de comparación y guarda un valor nulo. Si la distancia es inferior a 10, hay hasta cinco reintentos con semillas nuevas. Si ninguno alcanza el umbral, **Baja diversidad** identifica la mejor candidata disponible. La semilla permite repetir el procesamiento con los mismos archivos, nivel, dimensiones y motor del navegador.
+
+### Trabajar sin conexión
+
+Inicia sesión con conexión una vez. Cuando cargue el generador, el procesamiento, la verificación y las descargas usan recursos locales. La compilación de producción en HTTPS o localhost también guarda los archivos estáticos para reabrir la página sin red mientras siga vigente la sesión previamente verificada. Se valida de nuevo al recuperar la conexión. Para iniciar una sesión nueva o renovar una caducada se necesita conexión. La versión de desarrollo requiere que el servidor local esté activo para abrir o recargar la página.
+
+### Muestras y pruebas
+
+| PNG | QR con margen | Luminancia y fusión | Distancia mínima | 250 / 200 px |
+| --- | --- | --- | --- | --- |
+| [Medio, cuadrado](muestras/76747-1796974219008-1278365579.png) | 618 px (57,2 %) | 89,8 · overlay | 23 bits | Sí / Sí |
+| [Agresivo, vertical](muestras/f86df-1796974228269-4178664409.png) | 515 px (47,7 %) | 67,7 · normal | 12 bits | Sí / Sí |
+
+Los [datos de las muestras](muestras/metricas.json) incluyen las semillas, los hashes, las lecturas y los tiempos medidos en Chrome. Para las dos muestras, también se comprobó la distancia contra las otras 14 variantes del lote completo. Ambas devuelven «Generador QR» en las dos escalas. La lectura con una cámara física puede variar.
+
+## Crear una imagen de prueba
+
+Selecciona **Prueba individual** para usar la composición fija de la fase 2.
+
+1. Arrastra o selecciona entre **2 y 5 fondos** de al menos 1080 px en su lado menor. Toca una miniatura para elegir el fondo que quieres probar.
+2. Importa **un PNG de QR** de al menos 300 px de ancho y alto, con módulos oscuros sobre blanco o transparencia. Puedes usar el [QR sintético de prueba](tests/fixtures/qr.png), que codifica el texto «Generador QR».
+3. Pulsa **Generar prueba**. La app recorta el fondo al centro sin estirarlo. El QR ocupa 594 px de los 1080 px de ancho. Se conserva el contraste con una zona silenciosa del 9 % a cada lado del código recortado. Si la luminancia media bajo el QR es menor que 128, los módulos quedan blancos sobre negro. En los demás casos quedan negros sobre blanco.
+4. Revisa el resultado y pulsa **Descargar PNG**. El aviso «Descargada OK» indica que la página solicitó la descarga al navegador. El navegador decide dónde se guarda. Cambiar de fondo o de QR descarta la vista previa anterior.
+
+**Legible** indica que jsQR pudo leer la composición reducida a 250 px de ancho. Si falla, la app prueba con 275, 300 y 325 px y muestra la diferencia respecto de 250 px. Aunque una ampliación funcione, el estado original sigue siendo **Falló**. Esta medición no garantiza la lectura con todas las cámaras.
+
+Puedes abrir el [PNG de prueba descargado desde la app](muestras/prueba-1080.png). Se generó con el fondo del login y el QR sintético. Para revisar el resultado con un teléfono, muestra la imagen en otra pantalla y escanéala.
+
+## Conectar una cuenta real
+
+### 1. Preparar el proyecto y la cuenta
+
+1. Crea un proyecto dedicado en el [panel de Supabase](https://supabase.com/dashboard). Habilita correo y contraseña en **Authentication**. Desactiva **Allow new users to sign up** y **Allow anonymous sign-ins** en la [configuración de acceso](https://supabase.com/docs/guides/auth/general-configuration).
+2. En **Authentication → URL Configuration** indica como **Site URL** el origen donde abrirás la invitación, por ejemplo `http://localhost:5173` durante la configuración local. Comprueba que coincide con la dirección de Vite. Para el despliegue se usará `https://qr.pecesito67.com`.
+3. En **Authentication → Users → Add user → Invite user**, invita a la cuenta propietaria. Copia su **User UID**. Si la cuenta ya existe en el proyecto, usa su UID. Espera a completar los pasos 2 y 3 de abajo antes de abrir la invitación.
+
+### 2. Aplicar el esquema y las políticas
+
+En **SQL Editor** ejecuta [01-owner.sql](supabase/01-owner.sql). Autoriza a la cuenta una sola vez sustituyendo el marcador por el UID de Auth en el editor privado.
+
+```sql
+insert into public.qr_owner (user_id) values ('TU_UUID'::uuid);
+```
+
+Ejecuta [02-generations.sql](supabase/02-generations.sql) y después [03-cloud.sql](supabase/03-cloud.sql). Si ya aplicaste las fases anteriores, ejecuta solo el tercero. El último script añade `owner_id`, crea o convierte el bucket `images` en privado, agrega índices de paginación y establece las políticas. Elige un proyecto dedicado para evitar reutilizar un bucket ajeno.
+
+| Recurso | Acceso efectivo |
+| --- | --- |
+| `public.qr_owner` | Admite un único titular. El usuario autenticado puede leer su autorización. Solo un administrador puede asignarla. |
+| `public.generations` | SELECT, INSERT, UPDATE y DELETE requieren `owner_id = auth.uid()` y la cuenta autorizada. Los registros nuevos deben llevar una ruta PNG del titular. |
+| `storage.objects` | En `images` se exige `owner_id = auth.uid()::text`, la cuenta autorizada y una ruta válida bajo su UUID. Se restringe el acceso anónimo incluso si existe otra política permisiva. |
+
+Consulta las [políticas completas](supabase/03-cloud.sql), la [guía de RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) y la documentación de [pertenencia de los objetos](https://supabase.com/docs/guides/storage/security/ownership). Las peticiones de Storage emplean el JWT de la sesión. La app descarga los blobs de forma autenticada.
+
+### 3. Configurar Vite
+
+Copia [.env.example](.env.example) a `.env` o `.env.local`. Completa ambas variables con la URL del proyecto y su [clave pública de cliente](https://supabase.com/docs/guides/getting-started/api-keys).
+
+```dotenv
+VITE_SUPABASE_URL=https://TU_PROYECTO.supabase.co
+VITE_SUPABASE_ANON_KEY=TU_CLAVE_PUBLICA
+```
+
+Usa la clave `anon` o la clave publicable equivalente. Solo se necesita la clave pública de cliente. Vite incluye las variables `VITE_*` en la aplicación descargada, por lo que los permisos dependen de Auth y RLS. Git ignora los archivos `.env`, `.env.local` y el resto de variantes del entorno. El único archivo de ejemplo versionado tiene ambos valores en blanco.
+
+Ejecuta `npm run dev` o reinícialo tras cambiar variables. Abre la invitación en el dispositivo que ejecuta la app y define tu contraseña. **Mantener la sesión iniciada** está marcado por defecto. Si se desmarca, la sesión queda en la pestaña actual. La app vuelve al login si la sesión expira sin renovarse. Cerrar la sesión en un equipo mantiene las de los demás.
+
+## Secrets de GitHub
+
+En [Settings → Secrets and variables → Actions](https://github.com/Josephvl07/generador-qr/settings/secrets/actions) pulsa **New repository secret** dos veces. Usa los siguientes nombres exactos y guarda cada valor con **Add secret**.
+
+| Nombre | Valor |
+| --- | --- |
+| `VITE_SUPABASE_URL` | URL HTTPS del mismo proyecto de Supabase |
+| `VITE_SUPABASE_ANON_KEY` | Clave pública del cliente del mismo proyecto |
+
+El flujo de despliegue de la fase 5 deberá pasar ambos valores al paso `npm run build`. No guardes aquí credenciales de inicio de sesión ni claves administrativas. Puedes consultar la [guía de GitHub Actions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
+
+## Verificación
+
+- `npm run build` comprueba los tipos y genera la web estática en `dist/`.
+- `npm run preview` sirve esa compilación.
+- `npm test` ejecuta las migraciones en PostgreSQL en memoria con PGlite y prueba la aplicación en Playwright. Usa un servidor aislado en el puerto 5197 con respuestas de Auth, Storage y PostgREST simuladas. En Windows se usa Chrome instalado. En otros sistemas ejecuta `npx playwright install chromium` una vez.
+- Para comprobar un proyecto real, configura las dos variables públicas en `.env.local` junto a `QR_TEST_EMAIL` y `QR_TEST_PASSWORD` **solo durante la prueba**. Ejecuta `node --env-file=.env.local tests/live-supabase.mjs` y retira las dos variables de prueba. El script usa la sesión del titular, prueba el bloqueo anónimo, sube y descarga un PNG de prueba, y borra exclusivamente sus datos temporales.
+
+La suite local cubre la creación y lectura de PNG, los lotes de 15 por formato, la comparación de hashes, el ciclo de tres imágenes, los reintentos y el vencimiento de sesión. Comprueba además la paginación con fechas idénticas y las descargas individuales y múltiples. La prueba de Web Share simula la API del teléfono.
+
+## Imágenes de ejemplo
+
+La fotografía de [costa](tests/fixtures/costa.webp) se generó con la herramienta integrada de imágenes. Se preparó a 1080 × 1620 px en WebP como segundo fondo para pruebas.
+
+<details>
+<summary>Prompt del fondo costero</summary>
+
+```text
+Use case: photorealistic-natural. A vertical (portrait 2:3) full-bleed professional aerial travel photograph of a remote tropical coast in late afternoon from directly above. A winding scalloped white foaming wave runs diagonally along the far left, separating a thin slice of golden sand on the left from luminous turquoise and deep teal translucent sea. In the upper right a small white catamaran sailboat floating, with a long delicate shadow, tiny compared to the ocean. At the bottom left are dark weathered crags lit by the sun, glints on the water. Keep the broad central part of the frame entirely open mid-toned jade-teal water with only very subtle shallow ocean floor color variations, natural photographic fine ripples, even and calm in the middle. Varied textures, organic and cinematic, warm summer light, clear analog film aesthetic. No text, QR code, frame, buildings, people, illustrations or overlays.
+```
+
+</details>
+
+La [ilustración de fondo](src/assets/atardecer.webp) se generó con la herramienta integrada de imágenes y se guardó en WebP. El [QR de muestra](src/assets/muestra.svg) es decorativo y contiene el texto «Generador QR». No abre enlaces ni da acceso a la cuenta.
+
+<details>
+<summary>Prompt de la ilustración</summary>
+
+```text
+Use case: stylized-concept
+Asset type: full-bleed tall photographic art print for the side panel of a private creative image tool. Portrait orientation, aspect ratio 4:5.
+Create a striking, sumptuous film photograph of an endless sea of layered mountain ridges at sunset, rich red vermilion and burnt coral, soft peach sky, plum shadows and near-black evergreen forest silhouettes. A perfectly round soft pale buttery yellow setting sun, not overexposed, floating in the open coral sky at x=67%, y=22% of the image, about 13% of the IMAGE WIDTH in diameter. A very small handful of graceful distinct tiny flying bird silhouettes at the upper left above the hills. Atmospheric perspective like the velvety soft haze of Japanese landscape prints but with the detailed naturalism of fine-art telephoto landscape photography on vintage analog film. A few wispy pink high clouds. The distant mountain horizon begins about 33% down the frame. Beautiful diagonal rolling ridgelines alternate rhythmically from each side, fading into mist, the ridges go from glowing orange-red to deep warm dark aubergine and charcoal as they approach the viewer, becoming quite dark at center and darkest at bottom. The lower fifth features tactile individual pine trees silhouetted on a steep slope up the right edge, a few at lower left, treetops lit by red mist, varied sizes, lush and deep. Tasteful fine visible 35mm grain and a subtle atmospheric glow around the sun. Strong simple composition, serene and vivid, premium art direction. The central region should be mid-tone warm mountains, with no distracting features. Edge to edge image only. Absolutely no text, UI, lines, QR codes, boxes, lettering, numbers, graphics, frames, people, buildings, roads, paths, rivers, water or borders.
+```
+
+</details>
