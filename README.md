@@ -109,6 +109,12 @@ Usa la clave `anon` o la clave publicable equivalente. Solo se necesita la clave
 
 Ejecuta `npm run dev` o reinícialo tras cambiar variables. Abre la invitación en el dispositivo que ejecuta la app y define tu contraseña. **Mantener la sesión iniciada** está marcado por defecto. Si se desmarca, la sesión queda en la pestaña actual. La app vuelve al login si la sesión expira sin renovarse. Cerrar la sesión en un equipo mantiene las de los demás.
 
+### Si el enlace ya se usó o venció
+
+1. En la pantalla de acceso, pulsa **Crear o recuperar contraseña**. Si ves **Solicita un enlace**, ya estás en el formulario correcto.
+2. Introduce el mismo correo de la invitación y pulsa **Enviar enlace** una sola vez. El registro público sigue cerrado.
+3. Abre el mensaje más reciente de Supabase en el equipo donde se está ejecutando Vite. Pulsa **Reset Password** y, en **Crea tu contraseña**, elige una contraseña propia del generador y pulsa **Guardar contraseña**. Los enlaces son de un solo uso. Nunca compartas el enlace ni la contraseña.
+
 ## Secrets de GitHub
 
 En [Settings → Secrets and variables → Actions](https://github.com/Josephvl07/generador-qr/settings/secrets/actions) pulsa **New repository secret** dos veces. Usa los siguientes nombres exactos y guarda cada valor con **Add secret**.

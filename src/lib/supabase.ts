@@ -4,7 +4,22 @@ import type { Database } from '../types/database'
 const url = import.meta.env.VITE_SUPABASE_URL?.trim()
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim()
 const fragment = new URLSearchParams(location.hash.slice(1))
-export const invitation = fragment.get('type') === 'invite' && fragment.has('access_token')
+const type = fragment.get('type')
+export const passwordLink = (type === 'invite' || type === 'recovery') &&
+  !!fragment.get('access_token') && !!fragment.get('refresh_token')
+export const rejectedLink = fragment.has('error') || fragment.has('error_code') ||
+  ((type === 'invite' || type === 'recovery') && !passwordLink)
+if (rejectedLink) history.replaceState(history.state, '', location.pathname + location.search)
+
+// Una sesión antigua puede seguir activa aunque Supabase haya rechazado el enlace.
+export function matchesPasswordLink(accessToken: string) {
+  return passwordLink && fragment.get('access_token') === accessToken
+}
+
+export function clearPasswordLink() {
+  fragment.delete('access_token')
+  fragment.delete('refresh_token')
+}
 
 // Supabase gestiona los tokens. La preferencia de esta pestaña decide dónde se guardan.
 const tabOnly = 'generador-qr:tab-only'
@@ -34,7 +49,7 @@ function connect() {
       storage,
       persistSession: true,
       autoRefreshToken: true,
-      detectSessionInUrl: invitation,
+      detectSessionInUrl: passwordLink,
     },
   })
 }

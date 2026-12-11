@@ -88,26 +88,63 @@ test('un fallo temporal oculta el contenido y conserva la sesión al recuperar l
   await expect(page.getByText('Cerrar sesión')).toBeVisible()
 })
 
-test('una invitación válida permite al titular crear la contraseña y limpia el enlace', async ({ page }) => {
+for (const type of ['invite', 'recovery']) test(`el enlace ${type} permite definir la contraseña y limpia la URL`, async ({ page }) => {
   await page.goto('/')
-  await page.evaluate(async () => {
+  await page.evaluate(async type => {
     const response = await fetch('/auth/v1/token?grant_type=password', {
       method: 'POST', body: JSON.stringify({ email: 'demo@qr.test', password: 'solo-local' }),
     })
     const { access_token, refresh_token } = await response.json()
     location.hash = new URLSearchParams({
-      access_token, refresh_token, expires_in: '3600', token_type: 'bearer', type: 'invite',
+      access_token, refresh_token, expires_in: '3600', token_type: 'bearer', type,
     }).toString()
-  })
+  }, type)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Crea tu contraseña' })).toBeVisible()
   expect(new URL(page.url()).hash).toBe('')
+  if (type === 'recovery') {
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Crea tu contraseña' })).toBeVisible()
+  }
   await expect(page.getByLabel('Correo electrónico')).toHaveAttribute('readonly')
   await page.getByLabel('Contraseña', { exact: true }).fill('una-frase-de-prueba')
   const update = page.waitForRequest(req => req.method() === 'PUT' && req.url().includes('/auth/v1/user'))
   await page.getByRole('button', { name: 'Guardar contraseña' }).click()
   expect((await update).postDataJSON().password).toBe('una-frase-de-prueba')
   await expect(page.getByRole('link', { name: 'Biblioteca' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'Biblioteca' })).toBeVisible()
+})
+
+test('la invitación vencida ofrece un nuevo enlace y no envía una contraseña', async ({ page }) => {
+  await page.route('**/auth/v1/recover*', route => route.fulfill({ json: {} }))
+  await page.goto('/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired')
+  await expect(page.getByRole('heading')).toHaveText('Solicita un enlace')
+  await expect(page.getByText(/El enlace ya se usó/)).toBeVisible()
+  expect(new URL(page.url()).hash).toBe('')
+  await expect(page.locator('#password')).toHaveCount(0)
+  await page.getByLabel('Correo electrónico').fill('demo@qr.test')
+  const recovery = page.waitForRequest(req => req.url().includes('/auth/v1/recover'))
+  await page.getByRole('button', { name: 'Enviar enlace' }).click()
+  const request = await recovery
+  expect(request.postDataJSON()).toMatchObject({ email: 'demo@qr.test' })
+  expect(request.postDataJSON()).not.toHaveProperty('password')
+  expect(new URL(request.url()).searchParams.get('redirect_to')).toBe(new URL('/', page.url()).href)
+  await expect(page.getByRole('heading')).toHaveText('Revisa tu correo')
+  await page.getByText('Volver a iniciar sesión').click()
+  await expect(page.getByRole('heading')).toHaveText('Bienvenido')
+  await page.getByText('Crear o recuperar contraseña').click()
+  await expect(page.getByRole('button', { name: 'Enviar enlace' })).toBeVisible()
+})
+
+test('un enlace rechazado no inicia un cambio de contraseña en una sesión anterior', async ({ page }) => {
+  await page.goto('/')
+  await enter(page)
+  await expect(page.getByRole('link', { name: 'Biblioteca' })).toBeVisible()
+  await page.goto('/#error=access_denied&error_code=otp_expired')
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'Biblioteca' })).toBeVisible()
+  await expect(page.getByText('Guardar contraseña')).toHaveCount(0)
 })
 
 test('el botón queda visible en pantallas pequeñas', async ({ page }) => {

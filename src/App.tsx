@@ -2,16 +2,16 @@ import { lazy, Suspense, useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import { Artwork } from './components/Artwork'
 import { useAccess } from './lib/auth'
-import { invitation } from './lib/supabase'
+import { passwordLink, rejectedLink } from './lib/supabase'
 import { Login } from './pages/Login'
 
 const Generador = lazy(() => import('./pages/Generador'))
 
 export function App() {
   const access = useAccess()
-  const [needsPassword, setNeedsPassword] = useState(invitation)
+  const [finished, setFinished] = useState(false)
 
-  if (access.status === 'owner' && !needsPassword) {
+  if (access.status === 'owner' && (!access.setup || finished)) {
     return (
       <Suspense fallback={<p className="grid min-h-svh place-items-center" role="status">Abriendo generador…</p>}>
         <Generador key={access.ownerId} email={access.email} ownerId={access.ownerId} />
@@ -29,8 +29,9 @@ export function App() {
 
         <div className="entry-content w-full">
           <Login checking={access.status === 'checking'} message={access.status === 'signedOut' ? access.message : undefined}
-            invited={access.status === 'owner' && needsPassword ? access.email : undefined}
-            onConfigured={() => setNeedsPassword(false)} />
+            expired={!finished && (passwordLink || rejectedLink) && access.status === 'signedOut' && !access.message}
+            invited={access.status === 'owner' && access.setup ? access.email : undefined}
+            onConfigured={() => setFinished(true)} />
         </div>
 
         <div className="private-label flex items-center gap-2 text-sm">

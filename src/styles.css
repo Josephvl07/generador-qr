@@ -123,6 +123,15 @@
   }
 
   .alert { color: #a32610; margin-top: 1rem; font-size: .9375rem; }
+  .password-link {
+    display: block;
+    margin: .75rem auto 0;
+    padding: .5rem;
+    color: #ad3215;
+    font-size: .925rem;
+    font-weight: 600;
+  }
+  .password-link:hover { text-decoration: underline; text-underline-offset: .2rem; }
   .primary-button {
     @apply flex w-full items-center justify-center gap-2 bg-accent text-white transition-colors;
     margin-top: 1.625rem;

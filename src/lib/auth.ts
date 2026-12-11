@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { currentStorage, rememberSession, supabase } from './supabase'
+import { clearPasswordLink, currentStorage, matchesPasswordLink, rememberSession, supabase } from './supabase'
 
 export type Access =
   | { status: 'checking' }
   | { status: 'signedOut'; message?: string }
-  | { status: 'owner'; email: string; ownerId: string }
+  | { status: 'owner'; email: string; ownerId: string; setup: boolean }
 
 const networkError = 'No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.'
 const checkError = 'No se pudo verificar el acceso. Vuelve a intentarlo.'
 const offlineKey = 'generador-qr:verified'
+const setupKey = 'generador-qr:password-setup'
 
 export async function getSession(): Promise<Session | null> {
   if (!supabase) return null
@@ -22,8 +23,25 @@ export async function setInitialPassword(password: string) {
   if (!supabase) return checkError
   try {
     const { error } = await supabase.auth.updateUser({ password })
+    if (!error) {
+      clearPasswordLink()
+      sessionStorage.removeItem(setupKey)
+      return
+    }
+    if (error.status === 422) return 'Prueba con una contraseña nueva y más larga.'
+    return 'No se pudo guardar la contraseña. Solicita un nuevo enlace de acceso.'
+  } catch { return networkError }
+}
+
+export async function requestPasswordLink(email: string) {
+  if (!supabase) return checkError
+  try {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: new URL('/', location.origin).href,
+    })
     if (!error) return
-    return 'No se pudo guardar la contraseña. Comprueba los requisitos de seguridad o solicita una invitación nueva.'
+    if (error.status === 429) return 'Se alcanzó el límite de correos. Revisa el mensaje más reciente o inténtalo más tarde.'
+    return networkError
   } catch { return networkError }
 }
 
@@ -67,6 +85,7 @@ export async function signOut() {
 export function useAccess(): Access {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [ownerId, setOwnerId] = useState<string>()
+  const [setup, setSetup] = useState(false)
   const [message, setMessage] = useState<string>()
 
   useEffect(() => {
@@ -77,6 +96,8 @@ export function useAccess(): Access {
       if (next) setMessage(undefined)
       else {
         setOwnerId(undefined)
+        sessionStorage.removeItem(setupKey)
+        setSetup(false)
         currentStorage().removeItem(offlineKey)
       }
     })
@@ -106,6 +127,7 @@ export function useAccess(): Access {
         if (!navigator.onLine) {
           if (session.expires_at && session.expires_at * 1000 > Date.now() &&
               currentStorage().getItem(offlineKey) === signature) {
+            setSetup(sessionStorage.getItem(setupKey) === signature)
             setOwnerId(user.id)
             setMessage(undefined)
           } else {
@@ -130,6 +152,8 @@ export function useAccess(): Access {
         }
         if (data && data.user_id === user.id && user.email) {
           setMessage(undefined)
+          if (matchesPasswordLink(session.access_token)) sessionStorage.setItem(setupKey, signature)
+          setSetup(sessionStorage.getItem(setupKey) === signature)
           currentStorage().setItem(offlineKey, signature)
           setOwnerId(user.id)
           return
@@ -159,5 +183,5 @@ export function useAccess(): Access {
   if (!supabase) return { status: 'signedOut', message: 'Falta configurar Supabase. Revisa las variables de entorno del proyecto.' }
   if (session === null || message) return { status: 'signedOut', message }
   if (!session?.user.email || ownerId !== session.user.id) return { status: 'checking' }
-  return { status: 'owner', email: session.user.email, ownerId: session.user.id }
+  return { status: 'owner', email: session.user.email, ownerId: session.user.id, setup }
 }
