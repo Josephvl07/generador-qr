@@ -63,7 +63,7 @@ function filterRows(library, params) {
   if (params.has('or') && !cursor) throw new Error('Cursor de paginación incorrecto.')
   return sortedRows(library).filter(row => {
     if (owner && owner !== 'eq.' + row.owner_id) return false
-    if (id && id !== 'eq.' + row.id) return false
+    if (id && (id.startsWith('in.(') ? !id.slice(4,-1).split(',').includes(row.id) : id !== 'eq.' + row.id)) return false
     if (level && level !== 'eq.' + row.level) return false
     const time = Date.parse(row.created_at)
     for (const date of dates) {
@@ -141,6 +141,13 @@ async function testApi(req, res, next) {
       return send(status, req.headers.accept?.includes('vnd.pgrst.object') ? data[0] : data)
     }
     if (req.method === 'GET') return reply(filterRows(library, searchParams))
+    if (req.method === 'PATCH') {
+      const changes = await new Response(req).json()
+      const matches = filterRows(library, searchParams)
+        .filter(row => searchParams.get('storage_path') === 'eq.' + row.storage_path)
+      for (const row of matches) Object.assign(row, changes)
+      return reply(matches)
+    }
     if (req.method === 'POST') {
       const body = await new Response(req).json()
       const rows = Array.isArray(body) ? body : [body]
@@ -156,6 +163,13 @@ async function testApi(req, res, next) {
       for (const row of rows) library.rows.delete(row.id)
       return reply(rows)
     }
+  }
+  if (pathname === '/storage/v1/object/list/images' && req.method === 'POST') {
+    const { prefix, search } = await new Response(req).json()
+    if (!validPath(prefix)) return send(403, {})
+    return send(200, [...library.objects.keys()].filter(key => key.startsWith(prefix + '/'))
+      .map(key => key.slice(prefix.length + 1)).filter(name => !name.includes('/') && name.includes(search))
+      .map(name => ({ name })))
   }
   if (pathname === '/storage/v1/object/images' && req.method === 'DELETE') {
     const { prefixes } = await new Response(req).json()

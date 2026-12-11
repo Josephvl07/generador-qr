@@ -2,6 +2,7 @@ import type { Generation, LocalVariant } from '../types/batch'
 import { expireSession, getSession } from './auth'
 import { supabase } from './supabase'
 import { finishLocal, localPng, localVariant } from './batch-store'
+import { MIN_DISTANCE, nearest } from './variants'
 
 export type CloudRow = Generation & { owner_id: string; storage_path: string }
 export type LibraryFilter = { date: string; level: string }
@@ -73,6 +74,25 @@ export function syncVariant(ownerId: string, id: string, signal: AbortSignal) {
         await new Promise(resolve => setTimeout(resolve, 500))
       }
     }
+  })
+}
+
+// El primer PNG se sube antes de que exista otro hash. Al cerrar el lote solo
+// se completan sus dos campos de diversidad, sin volver a enviar los archivos.
+export function completeFirst(ownerId: string, first: LocalVariant, items: LocalVariant[], signal: AbortSignal) {
+  return exclusive(ownerId, async () => {
+    const others = items.filter(v => v.batchId === first.batchId && v.id !== first.id)
+    const bits = nearest(BigInt('0x' + first.hash), others.map(v => BigInt('0x' + v.hash)))
+    if (bits === null || !first.storage_path) throw new Error('Faltan variantes para calcular la distancia.')
+    const distance = { min_hamming_distance: bits, low_diversity: bits < MIN_DISTANCE }
+    const client = await clientFor(ownerId)
+    const { data, error, status } = await client.from('generations').update(distance)
+      .eq('owner_id', ownerId).eq('id', first.id).eq('storage_path', first.storage_path)
+      .select('id').abortSignal(signal)
+    check(error, status)
+    if (!data?.length) throw new Error('No se encontró la primera variante del lote en la nube.')
+    await finishLocal(ownerId, first.id, first.storage_path, distance)
+    return distance
   })
 }
 

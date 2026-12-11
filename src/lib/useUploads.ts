@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { LocalVariant } from '../types/batch'
-import { syncVariant } from './cloud'
+import { completeFirst, syncVariant } from './cloud'
 
-export function useUploads(ownerId: string, items: LocalVariant[], update: Dispatch<SetStateAction<LocalVariant[]>>) {
+export function useUploads(ownerId: string, items: LocalVariant[], update: Dispatch<SetStateAction<LocalVariant[]>>, running = false) {
   const [online, setOnline] = useState(navigator.onLine)
   const [busy, setBusy] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -11,6 +11,9 @@ export function useUploads(ownerId: string, items: LocalVariant[], update: Dispa
   const active = useRef(false)
   const lifetime = useRef<AbortController | null>(null)
   const pending = items.filter(item => item.pending_upload)
+  const incomplete = running || pending.length ? [] : items.filter(first =>
+    first.index === 1 && first.owner_id === ownerId && first.storage_path && first.min_hamming_distance === null &&
+    items.some(other => other.batchId === first.batchId && other.id !== first.id))
 
   function retry() {
     attempted.current.clear()
@@ -35,20 +38,24 @@ export function useUploads(ownerId: string, items: LocalVariant[], update: Dispa
   useEffect(() => {
     const signal = lifetime.current?.signal
     if (!online || !signal || signal.aborted || active.current) return
-    const item = pending.reverse().find(entry => !attempted.current.has(entry.id))
+    const upload = pending.reverse().find(entry => !attempted.current.has(entry.id))
+    const item = upload ?? incomplete.find(entry => !attempted.current.has('distance-' + entry.id))
     if (!item) return
     const { id } = item
     active.current = true
-    attempted.current.add(id)
+    attempted.current.add(upload ? id : 'distance-' + id)
     setBusy(true)
-    syncVariant(ownerId, id, signal).then(path => {
+    const task = upload
+      ? syncVariant(ownerId, id, signal).then(path => path ? { pending_upload: false, storage_path: path } : null)
+      : completeFirst(ownerId, item, items, signal)
+    task.then(changes => {
       if (signal.aborted) return
-      update(previous => path
-        ? previous.map(v => v.id === id ? { ...v, pending_upload: false, storage_path: path } : v)
+      update(previous => changes
+        ? previous.map(v => v.id === id ? { ...v, ...changes } : v)
         : previous.filter(v => v.id !== id))
       setRevision(value => value + 1)
     }).catch(() => {
-      // El PNG y pending_upload ya se guardaron juntos. Continuar con el resto de la cola.
+      // El PNG pendiente o la distancia nula permanecen en IndexedDB para reintentar.
     }).finally(() => {
       active.current = false
       if (!signal.aborted) {
@@ -56,7 +63,7 @@ export function useUploads(ownerId: string, items: LocalVariant[], update: Dispa
         setPass(value => value + 1)
       }
     })
-  }, [ownerId, online, items, pass, update])
+  }, [ownerId, online, items, pass, update, running])
 
-  return { pending: pending.length, online, busy, revision, retry }
+  return { pending: pending.length + incomplete.length, online, busy, revision, retry }
 }

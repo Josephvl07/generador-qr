@@ -50,7 +50,8 @@ export function localVariant(ownerId: string, id: string) {
 }
 
 // Leer y actualizar en la misma transacción para no restaurar una imagen borrada.
-export async function finishLocal(ownerId: string, id: string, storagePath: string | null) {
+export async function finishLocal(ownerId: string, id: string, storagePath: string | null,
+  distance?: Pick<LocalVariant, 'min_hamming_distance' | 'low_diversity'>) {
   const db = await openLibrary(ownerId)
   try {
     await new Promise<void>((resolve, reject) => {
@@ -65,7 +66,7 @@ export async function finishLocal(ownerId: string, id: string, storagePath: stri
       }
       const request = variants.get(id)
       request.onsuccess = () => {
-        if (request.result) variants.put({ ...request.result, storage_path: storagePath, pending_upload: false })
+        if (request.result) variants.put({ ...request.result, ...distance, storage_path: storagePath, pending_upload: false })
       }
     })
   } finally { db.close() }

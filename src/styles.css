@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./tema.css";
 
 @theme {
   --font-sans: "DM Sans Variable", "Segoe UI", sans-serif;

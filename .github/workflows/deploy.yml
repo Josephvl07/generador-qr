@@ -1,0 +1,72 @@
+name: Publicar Generador QR en GitHub Pages
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/configure-pages@v6
+        with:
+          enablement: false
+      - run: npm ci
+      - name: Validar la configuración pública y compilar
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          node <<'NODE'
+          const url = process.env.VITE_SUPABASE_URL.trim()
+          const key = process.env.VITE_SUPABASE_ANON_KEY.trim()
+          if (!URL.canParse(url) || new URL(url).protocol !== 'https:') {
+            throw new Error('Configura VITE_SUPABASE_URL con la URL HTTPS de Supabase.')
+          }
+          let isAnon = false
+          if (key.split('.').length === 3) {
+            try {
+              const payload = Buffer.from(key.split('.')[1], 'base64url').toString()
+              isAnon = JSON.parse(payload).role === 'anon'
+            } catch {}
+          }
+          if (!key.startsWith('sb_publishable_') && !isAnon) {
+            throw new Error('Configura VITE_SUPABASE_ANON_KEY con una clave publicable o anon.')
+          }
+          NODE
+          npm run build
+          test -s dist/index.html
+          test "$(cat dist/CNAME)" = 'qr.pecesito67.com'
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

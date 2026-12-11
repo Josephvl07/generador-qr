@@ -8,10 +8,10 @@ type Inputs = Omit<BatchJob, 'ownerId' | 'seed' | 'batchId'>
 export function useBatch(ownerId: string) {
   const worker = useRef<Worker | null>(null)
   const [items, setItems] = useState<LocalVariant[]>([])
-  const uploads = useUploads(ownerId, items, setItems)
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   const [running, setRunning] = useState(false)
+  const uploads = useUploads(ownerId, items, setItems, running)
   const [progress, setProgress] = useState({ current: 0, total: 0, elapsed: 0 })
   const [batchId, setBatchId] = useState('')
 

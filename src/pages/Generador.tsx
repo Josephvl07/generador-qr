@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 import { Check, CloudCheck, CloudOff, ImagePlus, Images, LoaderCircle, LogOut, ScanQrCode, ShieldCheck, X } from 'lucide-react'
 import Biblioteca from './Biblioteca'
 import { ImportZone } from '../components/ImportZone'
@@ -37,7 +37,9 @@ function Thumbnail({ item, active, disabled, select, remove }: {
   )
 }
 
-export default function Generador({ email, ownerId }: { email: string; ownerId: string }) {
+export default function Generador({ email, ownerId, themeToggle }: {
+  email: string; ownerId: string; themeToggle: ReactElement
+}) {
   const batch = useBatch(ownerId)
   const { uploads } = batch
   const [library, setLibrary] = useState(location.hash === '#biblioteca')
@@ -150,11 +152,14 @@ export default function Generador({ email, ownerId }: { email: string; ownerId: 
             <img src="/marca.svg" alt="" width="31" height="31" />
             <span>Generador QR</span>
           </div>
-          <div className="account flex min-w-0 items-center">
-            <span className="truncate">{email}</span>
-            <button type="button" disabled={leaving} onClick={exit} aria-label="Cerrar sesión">
-              <LogOut size={17} aria-hidden="true" /> <span>Cerrar sesión</span>
-            </button>
+          <div className="studio-tools">
+            {themeToggle}
+            <div className="account flex min-w-0 items-center">
+              <span className="truncate">{email}</span>
+              <button type="button" disabled={leaving} onClick={exit} aria-label="Cerrar sesión">
+                <LogOut size={17} aria-hidden="true" /> <span>Cerrar sesión</span>
+              </button>
+            </div>
           </div>
         </div>
       </header>

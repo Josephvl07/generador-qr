@@ -2,11 +2,13 @@
 
 Aplicación privada para componer PNG a partir de fondos y un QR ya creado. El procesamiento ocurre en el navegador. Solo los resultados de los lotes, sus miniaturas y metadatos pasan a Supabase. El QR original, los fondos, la referencia y las pruebas individuales se quedan en el dispositivo.
 
-[Capturas del flujo](docs/fase-4/README.md) · [Configurar Supabase](#conectar-una-cuenta-real) · [Secrets de GitHub](#secrets-de-github)
+[Ejecutar en local](#ejecutar-en-local) · [Configurar Supabase](#conectar-una-cuenta-real) · [Publicar en GitHub Pages](#publicar-en-github-pages) · [Capturas del flujo](docs/fase-4/README.md)
 
 ## Ejecutar en local
 
 Usa Node.js 24. Ejecuta `npm ci`, [configura Supabase](#conectar-una-cuenta-real) y arranca el proyecto con `npm run dev`. Abre la dirección que indique Vite. Sin configuración de Supabase solo se muestra el acceso bloqueado. El servidor simulado de Playwright se limita a las pruebas.
+
+La interfaz sigue el tema del sistema hasta que elijas **Modo oscuro** o **Modo claro**. El navegador recuerda tu elección y los PNG conservan sus colores.
 
 ## Biblioteca y sincronización
 
@@ -42,7 +44,7 @@ En regiones de luminancia inferior a 80, el motor aclara un recorte suavizado de
 
 **Legible** indica que jsQR recuperó el contenido original a 250 o 200 px. Cada tamaño se comprueba por separado. Si ambos fallan, el motor aumenta el tamaño, el contraste y la opacidad hasta tres veces dentro del nivel. **Falló** identifica resultados para revisión manual.
 
-**Distancia mínima** compara el dHash de 64 bits del PNG terminado con todos los ya aceptados en ese lote, incluso de otros fondos. La primera variante carece de comparación y guarda un valor nulo. Si la distancia es inferior a 10, hay hasta cinco reintentos con semillas nuevas. Si ninguno alcanza el umbral, **Baja diversidad** identifica la mejor candidata disponible. La semilla permite repetir el procesamiento con los mismos archivos, nivel, dimensiones y motor del navegador.
+**Distancia mínima** compara el dHash de 64 bits del PNG terminado con todos los ya aceptados en ese lote, incluso de otros fondos. La primera variante se guarda inicialmente sin distancia porque todavía no hay otra imagen. Cuando termina el lote y se sincronizan los PNG, se completa su distancia mínima frente al resto del lote. Si solo se llegó a crear una imagen, queda sin comparación. Si la distancia es inferior a 10, hay hasta cinco reintentos con semillas nuevas. Si ninguno alcanza el umbral, **Baja diversidad** identifica la mejor candidata disponible. La semilla permite repetir el procesamiento con los mismos archivos, nivel, dimensiones y motor del navegador.
 
 ### Trabajar sin conexión
 
@@ -94,7 +96,7 @@ Ejecuta [02-generations.sql](supabase/02-generations.sql) y después [03-cloud.s
 | `public.generations` | SELECT, INSERT, UPDATE y DELETE requieren `owner_id = auth.uid()` y la cuenta autorizada. Los registros nuevos deben llevar una ruta PNG del titular. |
 | `storage.objects` | En `images` se exige `owner_id = auth.uid()::text`, la cuenta autorizada y una ruta válida bajo su UUID. Se restringe el acceso anónimo incluso si existe otra política permisiva. |
 
-Consulta las [políticas completas](supabase/03-cloud.sql), la [guía de RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) y la documentación de [pertenencia de los objetos](https://supabase.com/docs/guides/storage/security/ownership). Las peticiones de Storage emplean el JWT de la sesión. La app descarga los blobs de forma autenticada.
+Las seis políticas se reparten entre [la autorización del titular](supabase/01-owner.sql) y [las cinco políticas de la tabla y Storage](supabase/03-cloud.sql). Consulta la [guía de RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) y la documentación de [pertenencia de los objetos](https://supabase.com/docs/guides/storage/security/ownership). Las peticiones de Storage emplean el JWT de la sesión. La app descarga los blobs de forma autenticada.
 
 ### 3. Configurar Vite
 
@@ -113,9 +115,13 @@ Ejecuta `npm run dev` o reinícialo tras cambiar variables. Abre la invitación 
 
 1. En la pantalla de acceso, pulsa **Crear o recuperar contraseña**. Si ves **Solicita un enlace**, ya estás en el formulario correcto.
 2. Introduce el mismo correo de la invitación y pulsa **Enviar enlace** una sola vez. El registro público sigue cerrado.
-3. Abre el mensaje más reciente de Supabase en el equipo donde se está ejecutando Vite. Pulsa **Reset Password** y, en **Crea tu contraseña**, elige una contraseña propia del generador y pulsa **Guardar contraseña**. Los enlaces son de un solo uso. Nunca compartas el enlace ni la contraseña.
+3. Abre el mensaje más reciente de Supabase. Si usas `localhost`, ábrelo en el equipo donde se ejecuta Vite. Pulsa **Reset Password** y, en **Crea tu contraseña**, elige una contraseña propia del generador y pulsa **Guardar contraseña**. Los enlaces son de un solo uso. Nunca compartas el enlace ni la contraseña.
 
-## Secrets de GitHub
+## Publicar en GitHub Pages
+
+**Activa el despliegue solo después de aprobar la publicación.** Mientras tanto, puedes comprobar la web en local con `npm run build` y `npm run preview`. El repositorio y los archivos estáticos de Pages son públicos. Supabase Auth, las políticas RLS y el bucket privado protegen las imágenes y los datos de la cuenta.
+
+### 1. Secrets de GitHub
 
 En [Settings → Secrets and variables → Actions](https://github.com/Josephvl07/generador-qr/settings/secrets/actions) pulsa **New repository secret** dos veces. Usa los siguientes nombres exactos y guarda cada valor con **Add secret**.
 
@@ -124,14 +130,36 @@ En [Settings → Secrets and variables → Actions](https://github.com/Josephvl0
 | `VITE_SUPABASE_URL` | URL HTTPS del mismo proyecto de Supabase |
 | `VITE_SUPABASE_ANON_KEY` | Clave pública del cliente del mismo proyecto |
 
-El flujo de despliegue de la fase 5 deberá pasar ambos valores al paso `npm run build`. No guardes aquí credenciales de inicio de sesión ni claves administrativas. Puedes consultar la [guía de GitHub Actions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
+El [workflow de publicación](.github/workflows/deploy.yml) pasa los dos valores al paso que ejecuta `npm run build`. Si cambias alguno, el cambio se verá tras la siguiente compilación y publicación. Nunca uses una clave `service_role`, una clave `sb_secret_…`, credenciales de inicio de sesión o la contraseña de Postgres en variables de Vite. Consulta la [guía de secretos de GitHub Actions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
+
+### 2. Activar Pages y asociar el subdominio
+
+1. En [Settings → Pages](https://github.com/Josephvl07/generador-qr/settings/pages), abre **Build and deployment** y selecciona **GitHub Actions** en **Source**. Comprueba que el repositorio permite ejecutar las acciones oficiales de GitHub.
+2. En **Custom domain** escribe `qr.pecesito67.com` y pulsa **Save**. Hazlo antes de apuntar el DNS a GitHub. Vite usa [`base: '/'`](vite.config.ts) y copia [`public/CNAME`](public/CNAME) a `dist/CNAME`. Con un flujo personalizado de Actions, GitHub toma el dominio de **Settings → Pages**, así que también hay que guardarlo allí.
+3. En el proveedor DNS de `pecesito67.com`, crea este registro. La plantilla del destino es `TU-USUARIO.github.io`. Usa solo el nombre de host, sin protocolo, barra ni nombre del repositorio.
+
+   | Tipo | Nombre | Destino para esta cuenta | TTL |
+   | --- | --- | --- | --- |
+   | CNAME | `qr` | `Josephvl07.github.io` | Automático |
+
+   Si usas Cloudflare, selecciona **Solo DNS** durante la validación. En PowerShell, comprueba que `Resolve-DnsName qr.pecesito67.com -Type CNAME` devuelve `Josephvl07.github.io`. Consulta la [guía de subdominios de GitHub Pages](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site#configuring-a-subdomain).
+
+### 3. Publicar y comprobar el acceso
+
+1. Tras la aprobación, sube los cambios a `main`. Cada **push a main** inicia el [flujo de GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages). Con Node.js 24 ejecuta `npm ci` y `npm run build`, comprueba `dist/index.html` y `dist/CNAME`, y publica solo `dist/`. Revisa los trabajos **build** y **deploy** en [Actions](https://github.com/Josephvl07/generador-qr/actions/workflows/deploy.yml).
+2. Cuando GitHub valide el DNS y emita el certificado, marca **Enforce HTTPS** en **Settings → Pages**. Comprueba que `https://qr.pecesito67.com/` abre el login sin advertencias del navegador.
+3. En Supabase, abre **Authentication → URL Configuration**. Cambia **Site URL** a `https://qr.pecesito67.com` y agrega `https://qr.pecesito67.com/` a **Redirect URLs** para los enlaces de recuperación. Si sigues probando en local, añade también la raíz exacta de Vite, por ejemplo `http://localhost:5173/`. Usa [direcciones de retorno exactas](https://supabase.com/docs/guides/auth/redirect-urls) sin fragmentos ni comodines en producción.
+4. Abre el sitio en una ventana privada. Inicia sesión con el correo y la contraseña de la cuenta registrada en `qr_owner`. Comprueba en el celular que puedes abrir **Biblioteca** y descargar un PNG ya sincronizado.
+
+La navegación usa fragmentos (*hash routing*) como `/#generador` y `/#biblioteca`. Al recargar un enlace, Pages recibe la ruta `/` y la aplicación abre la sección elegida tras validar la sesión. Para compartir un acceso a la biblioteca usa `https://qr.pecesito67.com/#biblioteca`.
 
 ## Verificación
 
 - `npm run build` comprueba los tipos y genera la web estática en `dist/`.
 - `npm run preview` sirve esa compilación.
 - `npm test` ejecuta las migraciones en PostgreSQL en memoria con PGlite y prueba la aplicación en Playwright. Usa un servidor aislado en el puerto 5197 con respuestas de Auth, Storage y PostgREST simuladas. En Windows se usa Chrome instalado. En otros sistemas ejecuta `npx playwright install chromium` una vez.
-- Para comprobar un proyecto real, configura las dos variables públicas en `.env.local` junto a `QR_TEST_EMAIL` y `QR_TEST_PASSWORD` **solo durante la prueba**. Ejecuta `node --env-file=.env.local tests/live-supabase.mjs` y retira las dos variables de prueba. El script usa la sesión del titular, prueba el bloqueo anónimo, sube y descarga un PNG de prueba, y borra exclusivamente sus datos temporales.
+- Para verificar el ciclo real sin guardar tu contraseña, inicia sesión en la aplicación con `npm run dev` y abre `/tests/verificar.html` en el mismo navegador y origen local. Pulsa **Generar tres variantes de prueba**. La prueba utiliza el motor de la aplicación en nivel Medio, interrumpe los tres intentos de subida del tercer PNG, comprueba el pendiente en IndexedDB y recarga la página. Tras la sincronización verifica las filas, los originales, las miniaturas y el SHA-256 del primer PNG descargado. **Borrar solo la segunda variante de prueba** elimina esa variante y deja las otras dos en la biblioteca. Esta página se excluye de la compilación de producción.
+- El script opcional `tests/live-supabase.mjs` también prueba el bloqueo anónimo. Para ejecutarlo, configura las dos variables públicas en `.env.local` junto a `QR_TEST_EMAIL` y `QR_TEST_PASSWORD` **solo durante la prueba**. Ejecuta `node --env-file=.env.local tests/live-supabase.mjs` y retira las dos variables de prueba. El script usa la sesión del titular, sube y descarga un PNG de prueba y borra exclusivamente sus datos temporales.
 
 La suite local cubre la creación y lectura de PNG, los lotes de 15 por formato, la comparación de hashes, el ciclo de tres imágenes, los reintentos y el vencimiento de sesión. Comprueba además la paginación con fechas idénticas y las descargas individuales y múltiples. La prueba de Web Share simula la API del teléfono.
 
