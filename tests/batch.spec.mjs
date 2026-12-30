@@ -92,7 +92,8 @@ for (const [height, level, photo] of [
         const bytes = await crypto.subtle.digest('SHA-256', await f.arrayBuffer())
         return new Uint8Array(bytes).join('-')
       }
-      const deterministic = await digest(blob) === await digest(await engine.canvas.convertToBlob()) &&
+      const { cleanPng } = await import('/src/lib/clean.ts')
+      const deterministic = await digest(blob) === await digest(await engine.canvas.convertToBlob().then(cleanPng)) &&
         replica.hash.toString(16).padStart(16, '0') === sample.hash
       return {
         steps, elapsed, geometry, minDistances, deterministic, raw, sample, finalDistance: finalDistance(sample),

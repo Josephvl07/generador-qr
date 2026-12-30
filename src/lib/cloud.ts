@@ -3,6 +3,7 @@ import { expireSession, getSession } from './auth'
 import { supabase } from './supabase'
 import { finishLocal, localPng, localVariant, renamePending, reservation } from './batch-store'
 import { MIN_DISTANCE, nearest } from './variants'
+import { cleanJpeg, cleanPng } from './clean'
 
 export type CloudRow = Generation & { owner_id: string; storage_path: string }
 export type LibraryFilter = { date: string; level: string }
@@ -76,7 +77,7 @@ async function upload(ownerId: string, id: string, signal: AbortSignal) {
   const storage = client.storage.from('images')
   const png = await localPng(ownerId, id)
   // IDs y rutas estables incluso si se pierde la respuesta después del commit.
-  const files: [string, Blob][] = [[row.storage_path, png], [miniature(row.storage_path), item.thumbnail]]
+  const files: [string, Blob][] = [[row.storage_path, png], [miniature(row.storage_path), await cleanJpeg(item.thumbnail)]]
   for (const [path, body] of files) {
     signal.throwIfAborted()
     const { error } = await storage.upload(path, body, { upsert: true, contentType: body.type })
@@ -155,7 +156,8 @@ export async function cloudImage(row: CloudRow, thumbnail = false): Promise<Blob
   const { data, error } = await client.storage.from('images').download(path)
   check(error)
   if (!data) throw new Error('Falta la imagen en Storage.')
-  return data
+  // Los PNG históricos también se depuran antes de habilitar compartir o descargar.
+  return thumbnail ? data : cleanPng(data)
 }
 
 export function deleteImage(row: CloudRow): Promise<void> {

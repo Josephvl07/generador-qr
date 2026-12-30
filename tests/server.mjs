@@ -131,6 +131,25 @@ async function testApi(req, res, next) {
     return send(200, [{ user_id: user.id }])
   }
   if (pathname === '/__test/state' && req.method === 'GET') return send(200, state(library))
+  if (pathname === '/rest/v1/rpc/qr_publication_queue' && req.method === 'POST') {
+    // Las pruebas de la cola activan la RPC de PostgreSQL con __test/seed?queue=1.
+    const args = await new Response(req).json()
+    if (!library.queue) {
+      if (args.p_action !== 'status') return send(400, {})
+      return send(200, { available:library.rows.size, now:new Date().toISOString(), today:0,
+        reserved:0, days:[], next:null, upcoming:[], sessions:[], recent:[] })
+    }
+    const { rpc, query } = library.queue
+    const rows = sortedRows(library)
+    await query('delete from public.generations where id <> all($1::uuid[])',
+      ['{' + rows.map(r => r.id).join(',') + '}'])
+    await query(`insert into public.generations select * from jsonb_populate_recordset(null::public.generations,$1::jsonb)
+      on conflict(id) do nothing`,[JSON.stringify(rows)])
+    try {
+      return send(200, await rpc(args.p_action, { count:args.p_count, id:args.p_variant, session:args.p_session,
+        label:args.p_label, expected:args.p_expected, zone:args.p_zone }))
+    } catch (e) { return send(400, { code:e.code, message:e.message }) }
+  }
   const table = { '/rest/v1/backgrounds':library.backgrounds, '/rest/v1/asset_history':library.history,
     '/rest/v1/asset_usage':library.usage }[pathname]
   if (table) {
@@ -155,6 +174,21 @@ async function testApi(req, res, next) {
     const count = Number(searchParams.get('count') ?? 21)
     if (!Number.isInteger(count) || count < 0 || count > 500) return send(400, { message: 'Número de filas inválido' })
     seed(library, count)
+    if (searchParams.get('queue') === '1') {
+      const { queueDatabase } = await import('./queue-fixture.mjs')
+      library.queue = await queueDatabase(user.id, randomUUID())
+      await library.queue.login(user.id)
+      const categories = ['paisajes','texturas','urbano','cielos','plantas','comida']
+      const batch = randomUUID()
+      let index = 0
+      for (const row of library.rows.values()) {
+        row.created_at = new Date(Date.now() - (count-index)*1000).toISOString()
+        row.asset_id = 'pack-queue-' + index
+        row.categoria = categories[index % categories.length]
+        row.params_key = 'queue-' + index++
+        row.batch_id = batch
+      }
+    }
     return send(200, state(library))
   }
   if (pathname === '/rest/v1/generations') {

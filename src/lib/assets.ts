@@ -2,6 +2,7 @@ import type { Asset, AssetContext, BatchJob, HistoryRow } from '../types/batch'
 import { cacheAsset, cached, localHistory } from './batch-store'
 import { clientFor, check } from './cloud'
 import { fileId, mergeHistory, usageFrom, type Stats } from './history'
+import { cleanJpeg } from './clean'
 
 export const categories: Record<string,string> = {
   paisajes: 'Paisajes naturales', texturas: 'Texturas', urbano: 'Noches urbanas',
@@ -63,6 +64,7 @@ export async function saveBackground(owner: string, file: File, categoria: strin
     // Safari puede leer WebP sin disponer de un codificador WebP para Canvas.
     blob = await canvas.convertToBlob({type:'image/jpeg',quality:.92})
     if (blob.type !== 'image/jpeg') throw new Error('Este navegador no puede guardar fondos en JPEG.')
+    blob = await cleanJpeg(blob)
   } finally { image.close() }
   const asset = { asset_id, name:file.name, categoria }
   const stored = await client.storage.from(bucket).upload(owner + '/' + asset_id + '.jpg', blob,

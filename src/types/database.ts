@@ -23,7 +23,20 @@ export type Database = {
       }
     }
     Views: Record<never, never>
-    Functions: Record<never, never>
+    Functions: {
+      qr_publication_queue: {
+        Args: {
+          p_action: 'status' | 'plan' | 'reserve' | 'consume'
+          p_zone: string
+          p_count?: number
+          p_variant?: string
+          p_label?: string
+          p_session?: string
+          p_expected?: string[]
+        }
+        Returns: unknown
+      }
+    }
     Enums: Record<never, never>
     CompositeTypes: Record<never, never>
   }

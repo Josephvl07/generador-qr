@@ -28,6 +28,25 @@ Antes de subir un PNG se reserva su nombre completo (cinco caracteres aleatorios
 
 Sin red, Express puede usar el catálogo incluido, las fotos descargadas previamente y el historial disponible en el dispositivo. Si dos dispositivos desconectados generan la misma combinación, al sincronizar solo se acepta la primera. La otra queda local y pendiente. Los fondos personales nuevos requieren conexión para guardarse.
 
+## Cola de publicación
+
+Abre **Biblioteca → Cola de publicación**. El contador indica cuántas imágenes quedan sin usar ni reservar y cuántas has consumido hoy. La gráfica cubre siete días según la zona horaria del dispositivo. La cola usa la biblioteca completa, independientemente de los filtros de la galería, y necesita conexión para coordinar móvil y escritorio.
+
+1. Revisa la **Siguiente recomendada** y su estado de lectura. Toca su miniatura para abrir el PNG. La cola excluye las categorías de los tres últimos consumos y los fondos de los cinco últimos. Entre las opciones compatibles prefiere el nivel menos reciente y desempata con la fecha de creación más antigua.
+2. Cuando uses la imagen, escribe una etiqueta opcional de hasta 80 caracteres y pulsa **Consumir**. El servidor guarda la hora y actualiza la recomendación. Descargar o compartir por sí solo deja la imagen sin consumir. **Últimos consumos** muestra las cinco entradas recientes.
+3. Para trabajar en grupo, elige de 1 a 50 imágenes (10 por defecto) y pulsa **Preparar sesión**. Se ensaya la secuencia, se verifica cada PNG por separado y se vuelve a comprobar el orden en el servidor antes de reservarlos juntos. Si se agota una secuencia, el planificador prueba alternativas con un límite de búsqueda. Si la preparación falla, puedes reducir el tamaño o generar un lote Express con más categorías.
+4. **Descargar sesión** entrega archivos individuales con nombres como `session-1798642800000-01.png`. También puedes descargar uno solo. En móvil, confirma cada archivo en el panel nativo. **Consumir en sesión** marca la primera imagen pendiente, siempre que siga siendo compatible con los consumos de otros dispositivos o sesiones.
+
+Cada reserva dura 24 horas desde su creación. Solo vuelven a estar disponibles las variantes pendientes. La hora de Supabase determina la caducidad, incluso si la app estuvo cerrada. Las imágenes usadas siguen en la galería. Al borrar una imagen se conserva el registro de consumo con su etiqueta y los datos necesarios para la rotación y la gráfica.
+
+Las imágenes sin categoría cuentan como **Sin clasificar**. Para las antiguas que carecen de identificador de fondo se usa el nombre del fondo. Una sesión de diez exige como mínimo cuatro categorías y seis fondos distintos, con suficientes combinaciones compatibles. La rotación controla esos identificadores, no la semejanza visual entre dos fotografías distintas.
+
+### Limpieza de las exportaciones
+
+Después de Canvas, [el verificador binario](src/lib/clean.ts) comprueba la firma PNG, el orden y longitud de los bloques y sus CRC. Conserva el flujo comprimido de píxeles y emite solo `IHDR → IDAT → IEND`. En JPEG elimina segmentos APP y comentarios, incluidos datos EXIF, GPS y de software. La limpieza cubre la prueba individual, los lotes, sus miniaturas y los fondos privados guardados.
+
+Los PNG antiguos se normalizan al descargarlos o compartirlos. Los originales ya guardados en Storage quedan intactos. Si el archivo está dañado o necesita una paleta obligatoria, se rechaza la exportación. Los PNG que genera la aplicación usan color directo. El nombre de archivo y la fecha del sistema de archivos son externos al contenido binario.
+
 ## Biblioteca y sincronización
 
 Cada variante se guarda en IndexedDB antes de comenzar la subida. La cola trabaja de una en una y guarda el PNG en `images/<UUID>/AAAA-MM/<nombre>.png` y su miniatura privada en `images/<UUID>/AAAA-MM/miniaturas/<nombre>.jpg`. El mes se calcula en UTC. La fila se registra al finalizar ambas subidas. Cada reintento conserva el ID, la ruta y la semilla.
@@ -106,7 +125,9 @@ En **SQL Editor** ejecuta [01-owner.sql](supabase/01-owner.sql). Autoriza a la c
 insert into public.qr_owner (user_id) values ('TU_UUID'::uuid);
 ```
 
-Ejecuta en orden [02-generations.sql](supabase/02-generations.sql), [03-cloud.sql](supabase/03-cloud.sql) y [04-express.sql](supabase/04-express.sql). Si ya completaste la fase 4, aplica solo **04-express.sql** antes de publicar la actualización. Usa un proyecto dedicado para evitar reutilizar buckets ajenos. El tercer script añade `owner_id`, crea el bucket privado `images` y establece los índices de paginación.
+Ejecuta en orden [02-generations.sql](supabase/02-generations.sql), [03-cloud.sql](supabase/03-cloud.sql), [04-express.sql](supabase/04-express.sql) y la [migración de la cola de publicación](supabase/migrations/20261230155952_publication_queue.sql). Aplica solo los scripts pendientes antes de actualizar la web. Usa un proyecto dedicado para evitar reutilizar buckets ajenos. El tercer script añade `owner_id`, crea el bucket privado `images` y establece los índices de paginación.
+
+La migración de la cola se ejecuta una sola vez. Mantén `qr_private` fuera de los esquemas expuestos por la API. Sus tablas de reservas e historial tienen RLS. La función `public.qr_publication_queue` se ejecuta con los permisos del usuario autenticado, comprueba que sea el titular y serializa las operaciones de su cuenta. Las reservas vencidas se excluyen de inmediato y se purgan en la siguiente escritura, sin necesidad de tareas programadas.
 
 El cuarto script habilita RLS en `backgrounds`, `asset_history` y `asset_usage`. Crea el bucket privado `backgrounds` y restringe los archivos JPEG a la carpeta del titular. Añade `asset_id`, `categoria`, `params_key` y `batch_id` a `generations`. El disparador confirma la reserva e incrementa los usos solo al insertar una variante. Los reintentos y las actualizaciones de distancia conservan los contadores.
 
@@ -174,6 +195,8 @@ El [workflow de publicación](.github/workflows/deploy.yml) pasa los dos valores
 La navegación usa fragmentos (*hash routing*) como `/#generador` y `/#biblioteca`. Al recargar un enlace, Pages recibe la ruta `/` y la aplicación abre la sección elegida tras validar la sesión. Para compartir un acceso a la biblioteca usa `https://qr.pecesito67.com/#biblioteca`.
 
 ## Verificación
+
+- Las pruebas de cola ejecutan las políticas y la función SQL real en PGlite. Playwright comprueba la preparación, descarga, recuperación tras recargar y consumo de diez archivos, la reposición con Express y la cancelación en móvil. [Las pruebas binarias](tests/clean.spec.mjs) inspeccionan los bloques y sus CRC, comparan los bytes comprimidos y verifican las miniaturas JPEG.
 
 - Las pruebas de Express procesan tres tandas de 15 PNG con un único QR, fuerzan una colisión de nombre y simulan la pérdida de una confirmación. También comprueban el descanso de fondos, el catálogo sin red, la puntuación de regiones oscuras y la lectura a 250 y 200 px sobre fondos procedurales con el QR al 55 %.
 - `npm run build` comprueba los tipos y genera la web estática en `dist/`.

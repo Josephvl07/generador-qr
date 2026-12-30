@@ -5,6 +5,7 @@ import { LEVELS, mulberry32, selectVariant } from './variants'
 import { pack } from './catalog'
 import { chooseCandidate, procedural, scoreBackground } from './express'
 import { fileId, mergeHistory, summary, usageFrom } from './history'
+import { cleanJpeg, cleanPng } from './clean'
 
 async function withBitmap<T>(file: File, use: (image: ImageBitmap) => T) {
   const bitmap = await createImageBitmap(file)
@@ -86,8 +87,8 @@ export async function generate(job: BatchJob, emit: (event: WorkerEvent) => void
     while (filenames.has(filename)) filename = crypto.randomUUID().slice(0,5) + filename.slice(5)
     preview.drawImage(engine.canvas, 0, 0, preview.canvas.width, preview.canvas.height)
     const [png, thumbnail] = await Promise.all([
-      engine.canvas.convertToBlob({ type:'image/png' }),
-      preview.canvas.convertToBlob({ type:'image/jpeg', quality:.87 }),
+      engine.canvas.convertToBlob({ type:'image/png' }).then(cleanPng),
+      preview.canvas.convertToBlob({ type:'image/jpeg', quality:.87 }).then(cleanJpeg),
     ])
     const item: LocalVariant = {
       owner_id:job.ownerId, pending_upload:true,

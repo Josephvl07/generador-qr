@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Download, Images, LoaderCircle, Share2, Trash2, X } from 'lucide-react'
 import { useBlobUrl } from '../components/Preview'
 import { UsageStats } from '../components/UsageStats'
+import { PublicationQueue } from '../components/PublicationQueue'
 import { categoryName } from '../components/BackgroundLibrary'
 import { cloudImage, deleteImage, listPage, type CloudRow, type LibraryFilter } from '../lib/cloud'
 import { canSharePng, downloadPng, isMobile, pngFile, savePng } from '../lib/download'
@@ -288,6 +289,7 @@ export default function Biblioteca({ ownerId, revision, onDeleted }: LibraryProp
   const [filter, setFilter] = useState(emptyFilter)
   const [selected, setSelected] = useState<CloudRow>()
   const [downloading, setDownloading] = useState(false)
+  const [deletions, setDeletions] = useState(0)
   const { rows, setRows, status, next, load } = useGallery(ownerId, filter, revision)
   const filtered = !!(filter.date || filter.level)
   return (
@@ -301,6 +303,7 @@ export default function Biblioteca({ ownerId, revision, onDeleted }: LibraryProp
           <Download size={18} aria-hidden="true" />Descargar todas
         </button>
       </div>
+      <PublicationQueue ownerId={ownerId} revision={revision + deletions} preview={setSelected} />
       <UsageStats ownerId={ownerId} revision={revision} />
       <div className="library-filters" role="group" aria-label="Filtros de la biblioteca">
         <label>Fecha
@@ -332,6 +335,7 @@ export default function Biblioteca({ ownerId, revision, onDeleted }: LibraryProp
       </div>
       {selected && <Detail row={selected} close={() => setSelected(undefined)} removed={() => {
         setRows(items => items.filter(item => item.id !== selected.id))
+        setDeletions(value => value + 1)
         setSelected(undefined)
         onDeleted(selected.id)
       }} />}

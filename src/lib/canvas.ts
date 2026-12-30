@@ -1,3 +1,5 @@
+import { cleanPng } from './clean'
+
 export const OUTPUT_SIZE = 1080
 export const QR_SIZE = Math.round(OUTPUT_SIZE * 0.55)
 
@@ -90,7 +92,7 @@ export function compose(background: HTMLImageElement, preparedQr: HTMLCanvasElem
 export function exportPng(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
-      if (blob) resolve(blob)
+      if (blob) resolve(cleanPng(blob))
       else reject(new Error('El navegador no pudo exportar el PNG.'))
     }, 'image/png')
   })

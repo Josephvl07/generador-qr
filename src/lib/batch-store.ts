@@ -1,4 +1,5 @@
 import type { HistoryRow, LocalVariant } from '../types/batch'
+import { cleanPng } from './clean'
 
 export function reservation(item:LocalVariant): HistoryRow {
   return {
@@ -99,7 +100,8 @@ export async function renamePending(item:LocalVariant, filename:string) {
 export async function localPng(ownerId: string, id: string) {
   const png = await read<Blob | undefined>(ownerId, 'png', s => s.get(id))
   if (!png) throw new Error('No se encontró el PNG en este dispositivo.')
-  return png
+  // También protege las descargas y subidas pendientes de lotes previos.
+  return cleanPng(png)
 }
 
 export function localVariant(ownerId: string, id: string) {
