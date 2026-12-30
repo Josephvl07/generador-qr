@@ -1,6 +1,6 @@
 # Generador QR
 
-Aplicación privada para componer PNG a partir de fondos y un QR ya creado. El procesamiento ocurre en el navegador. Solo los resultados de los lotes, sus miniaturas y metadatos pasan a Supabase. El QR original, los fondos, la referencia y las pruebas individuales se quedan en el dispositivo.
+Aplicación privada para componer PNG a partir de fondos y un QR ya creado. El procesamiento ocurre en el navegador. Supabase guarda los resultados de los lotes, sus miniaturas, el historial de uso y los fondos personales que elijas guardar. El QR original, la referencia y las pruebas individuales se quedan en el dispositivo.
 
 [Ejecutar en local](#ejecutar-en-local) · [Configurar Supabase](#conectar-una-cuenta-real) · [Publicar en GitHub Pages](#publicar-en-github-pages) · [Capturas del flujo](docs/fase-4/README.md)
 
@@ -9,6 +9,24 @@ Aplicación privada para componer PNG a partir de fondos y un QR ya creado. El p
 Usa Node.js 24. Ejecuta `npm ci`, [configura Supabase](#conectar-una-cuenta-real) y arranca el proyecto con `npm run dev`. Abre la dirección que indique Vite. Sin configuración de Supabase solo se muestra el acceso bloqueado. El servidor simulado de Playwright se limita a las pruebas.
 
 La interfaz sigue el tema del sistema hasta que elijas **Modo oscuro** o **Modo claro**. El navegador recuerda tu elección y los PNG conservan sus colores.
+
+## Modo Express y fondos privados
+
+En **Generador → Lote**, activa **Modo Express**, añade el PNG de tu QR y pulsa **Generar lote**. La referencia visual es opcional. El valor inicial es de **15 imágenes en total** en nivel Medio. Puedes elegir entre 10 y 20, cambiar el nivel o usar el formato vertical. Desactiva Express para volver a tus fondos manuales.
+
+Para cada imagen, el motor compara [36 fotografías CC0 en seis categorías](docs/fondos.md), tus fotos guardadas y una nueva acuarela o degradado con grano generado en Canvas. Evalúa la luz en el área del QR, la proporción de superficie lisa y el detalle fino, incluido el margen. Favorece luminancias de 120 a 200 y reduce la prioridad de los fondos usados recientemente. Para limitar memoria y tráfico en móvil, incluye hasta 36 fondos privados por lote, empezando por los menos recientes.
+
+- En **Ajustes**, **Tandas consecutivas** indica cuántos lotes seguidos pueden usar una foto antes de que descanse un lote. Por defecto es 1. **Fondos candidatos** indica entre cuántos de los mejor puntuados se realiza el sorteo ponderado. Por defecto son 5. Las preferencias se guardan por cuenta en este navegador.
+- Para incorporar una foto, desactiva Express, selecciona el fondo importado, elige una categoría y pulsa **Añadir a biblioteca**. Se guarda una copia JPEG de hasta 1920 px de lado largo en el bucket privado `backgrounds`. Con **Mis fondos → Usar fondo** podrás recuperarla en otro dispositivo. También participa en Express.
+- En **Biblioteca → Estadísticas de fondos** se muestran los tres fondos y las tres categorías con más usos confirmados. Cada PNG suma un uso. Borrar el PNG conserva la estadística y su reserva para evitar repeticiones.
+
+### Cómo se evitan las repeticiones
+
+Cada lote tiene un identificador. Cada variante registra el fondo, su categoría y un resumen de recorte, giro, espejo, encuadre, matiz, saturación y luminosidad. El motor comprueba ese resumen antes de renderizar y cambia la semilla si la combinación ya existe. También compara el dHash de las imágenes dentro de cada lote.
+
+Antes de subir un PNG se reserva su nombre completo (cinco caracteres aleatorios, timestamp y semilla) y la combinación fondo + parámetros en `asset_history`. Dos restricciones únicas impiden aceptar duplicados. Una colisión de nombre genera otro prefijo. Los lotes anteriores a la migración conservan sus nombres, pero carecen de los parámetros necesarios para reconstruir su historial de fondos.
+
+Sin red, Express puede usar el catálogo incluido, las fotos descargadas previamente y el historial disponible en el dispositivo. Si dos dispositivos desconectados generan la misma combinación, al sincronizar solo se acepta la primera. La otra queda local y pendiente. Los fondos personales nuevos requieren conexión para guardarse.
 
 ## Biblioteca y sincronización
 
@@ -22,7 +40,7 @@ En **Biblioteca** desplázate para cargar grupos de 20, ordenados de más recien
 - **Descargar todas** recorre las páginas con los filtros activos y entrega cada PNG por separado. En escritorio puede hacer falta permitir varias descargas. En móvil cada apertura del panel nativo requiere un toque. Cancelar conserva la imagen actual.
 - **Borrar** pide confirmación y elimina el PNG, la miniatura, la fila y la copia local del dispositivo actual. Si se corta la conexión después de borrar los archivos, abre la ficha y vuelve a pulsar **Borrar** para terminar. Las descargas externas y las copias locales de otros dispositivos permanecen en ellos.
 
-## Generar un lote
+## Generar un lote manual
 
 1. Abre **Lote** y selecciona de 2 a 5 fondos y un PNG de QR. Puedes arrastrarlos. El lado menor debe medir al menos 1080 px en cada fondo y 300 px en el QR.
 2. Si quieres orientar el encuadre y el color, importa una referencia visual. Su proporción, centro de contraste, luminosidad y paleta guían el recorte y los tonos. Sin referencia, el motor analiza cada fondo. No se transfieren personas ni objetos entre imágenes.
@@ -88,7 +106,9 @@ En **SQL Editor** ejecuta [01-owner.sql](supabase/01-owner.sql). Autoriza a la c
 insert into public.qr_owner (user_id) values ('TU_UUID'::uuid);
 ```
 
-Ejecuta [02-generations.sql](supabase/02-generations.sql) y después [03-cloud.sql](supabase/03-cloud.sql). Si ya aplicaste las fases anteriores, ejecuta solo el tercero. El último script añade `owner_id`, crea o convierte el bucket `images` en privado, agrega índices de paginación y establece las políticas. Elige un proyecto dedicado para evitar reutilizar un bucket ajeno.
+Ejecuta en orden [02-generations.sql](supabase/02-generations.sql), [03-cloud.sql](supabase/03-cloud.sql) y [04-express.sql](supabase/04-express.sql). Si ya completaste la fase 4, aplica solo **04-express.sql** antes de publicar la actualización. Usa un proyecto dedicado para evitar reutilizar buckets ajenos. El tercer script añade `owner_id`, crea el bucket privado `images` y establece los índices de paginación.
+
+El cuarto script habilita RLS en `backgrounds`, `asset_history` y `asset_usage`. Crea el bucket privado `backgrounds` y restringe los archivos JPEG a la carpeta del titular. Añade `asset_id`, `categoria`, `params_key` y `batch_id` a `generations`. El disparador confirma la reserva e incrementa los usos solo al insertar una variante. Los reintentos y las actualizaciones de distancia conservan los contadores.
 
 | Recurso | Acceso efectivo |
 | --- | --- |
@@ -96,7 +116,7 @@ Ejecuta [02-generations.sql](supabase/02-generations.sql) y después [03-cloud.s
 | `public.generations` | SELECT, INSERT, UPDATE y DELETE requieren `owner_id = auth.uid()` y la cuenta autorizada. Los registros nuevos deben llevar una ruta PNG del titular. |
 | `storage.objects` | En `images` se exige `owner_id = auth.uid()::text`, la cuenta autorizada y una ruta válida bajo su UUID. Se restringe el acceso anónimo incluso si existe otra política permisiva. |
 
-Las seis políticas se reparten entre [la autorización del titular](supabase/01-owner.sql) y [las cinco políticas de la tabla y Storage](supabase/03-cloud.sql). Consulta la [guía de RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) y la documentación de [pertenencia de los objetos](https://supabase.com/docs/guides/storage/security/ownership). Las peticiones de Storage emplean el JWT de la sesión. La app descarga los blobs de forma autenticada.
+Las seis políticas originales se reparten entre [la autorización del titular](supabase/01-owner.sql) y [las cinco políticas de la tabla y Storage](supabase/03-cloud.sql). Las [políticas adicionales de Express](supabase/04-express.sql) se aplican al catálogo privado y al historial. Consulta la [guía de RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) y la documentación de [pertenencia de los objetos](https://supabase.com/docs/guides/storage/security/ownership). Las peticiones de Storage emplean el JWT de la sesión. La app descarga los blobs de forma autenticada.
 
 ### 3. Configurar Vite
 
@@ -155,6 +175,7 @@ La navegación usa fragmentos (*hash routing*) como `/#generador` y `/#bibliotec
 
 ## Verificación
 
+- Las pruebas de Express procesan tres tandas de 15 PNG con un único QR, fuerzan una colisión de nombre y simulan la pérdida de una confirmación. También comprueban el descanso de fondos, el catálogo sin red, la puntuación de regiones oscuras y la lectura a 250 y 200 px sobre fondos procedurales con el QR al 55 %.
 - `npm run build` comprueba los tipos y genera la web estática en `dist/`.
 - `npm run preview` sirve esa compilación.
 - `npm test` ejecuta las migraciones en PostgreSQL en memoria con PGlite y prueba la aplicación en Playwright. Usa un servidor aislado en el puerto 5197 con respuestas de Auth, Storage y PostgREST simuladas. En Windows se usa Chrome instalado. En otros sistemas ejecuta `npx playwright install chromium` una vez.

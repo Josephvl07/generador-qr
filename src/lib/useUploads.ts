@@ -46,7 +46,8 @@ export function useUploads(ownerId: string, items: LocalVariant[], update: Dispa
     attempted.current.add(upload ? id : 'distance-' + id)
     setBusy(true)
     const task = upload
-      ? syncVariant(ownerId, id, signal).then(path => path ? { pending_upload: false, storage_path: path } : null)
+      ? syncVariant(ownerId, id, signal).then(path => path
+        ? { pending_upload: false, storage_path: path, filename:path.split('/').pop()! } : null)
       : completeFirst(ownerId, item, items, signal)
     task.then(changes => {
       if (signal.aborted) return

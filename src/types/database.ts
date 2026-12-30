@@ -1,9 +1,14 @@
-import type { Generation } from './batch'
+import type { Asset, Generation, HistoryRow } from './batch'
 type GenerationRow = Generation & { owner_id: string }
+type Owned<T> = T & { owner_id: string }
+type AssetTable<T> = { Row: Owned<T>; Insert: Owned<T>; Update: Partial<Owned<T>>; Relationships: [] }
 
 export type Database = {
   public: {
     Tables: {
+      asset_history: AssetTable<HistoryRow & { registered?: boolean }>
+      backgrounds: AssetTable<Asset>
+      asset_usage: AssetTable<Asset & { veces_usado: number; ultima_fecha: string }>
       generations: {
         Row: GenerationRow
         Insert: Omit<GenerationRow, 'id' | 'created_at'> & Partial<Pick<Generation, 'id' | 'created_at'>>

@@ -1,5 +1,16 @@
 import type { Blend, Level, Height } from '../lib/variants'
 
+export type Asset = { asset_id: string; categoria: string; name: string }
+export type HistoryRow = {
+  id: string; filename: string; created_at: string
+  asset_id: string | null; categoria: string | null; params_key: string | null; batch_id: string | null
+}
+export type AssetContext = {
+  photos: (Asset & { file: File })[]
+  manual: Asset[]
+  history: HistoryRow[]
+}
+
 export type Generation = {
   id: string
   created_at: string
@@ -12,6 +23,10 @@ export type Generation = {
   width: 1080
   height: Height
   seed: number
+  asset_id?: string | null
+  categoria?: string | null
+  params_key?: string | null
+  batch_id?: string | null
 }
 
 export type BatchSettings = { level: Level; height: Height; count: number }
@@ -22,6 +37,8 @@ export type BatchJob = BatchSettings & {
   qr: File
   reference?: File
   seed: number
+  express?: { maxConsecutive: number; poolSize: number }
+  assets?: AssetContext
 }
 
 export type LocalVariant = Generation & {

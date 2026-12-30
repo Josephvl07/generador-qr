@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { localVariants } from './batch-store'
 import { useUploads } from './useUploads'
+import { prepareAssets } from './assets'
 import type { BatchJob, LocalVariant, WorkerEvent } from '../types/batch'
 
 type Inputs = Omit<BatchJob, 'ownerId' | 'seed' | 'batchId'>
@@ -70,9 +71,16 @@ export function useBatch(ownerId: string) {
       seed: crypto.getRandomValues(new Uint32Array(1))[0],
     }
     setError('')
-    setProgress({ current: 0, total: inputs.count * inputs.backgrounds.length, elapsed: 0 })
+    setProgress({ current: 0, total: inputs.count * (inputs.express ? 1 : inputs.backgrounds.length), elapsed: 0 })
     setRunning(true)
-    worker.current.postMessage(job)
+    const process = worker.current
+    prepareAssets(job).then(assets => {
+      if (worker.current === process) process.postMessage({ ...job, assets })
+    }).catch(() => {
+      if (worker.current !== process) return
+      setRunning(false)
+      setError('No se pudo consultar el historial de fondos. Revisa la conexión y la configuración de Supabase.')
+    })
   }
   function remove(id: string) {
     const remaining = items.filter(item => item.id !== id)

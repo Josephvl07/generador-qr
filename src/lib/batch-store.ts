@@ -1,12 +1,34 @@
-import type { LocalVariant } from '../types/batch'
+import type { HistoryRow, LocalVariant } from '../types/batch'
+
+export function reservation(item:LocalVariant): HistoryRow {
+  return {
+    id:item.id, filename:item.filename, created_at:item.created_at,
+    asset_id:item.asset_id ?? null, categoria:item.categoria ?? null,
+    params_key:item.params_key ?? null, batch_id:item.batch_id ?? null,
+  }
+}
 
 // Separar miniaturas y originales evita cargar decenas de PNG al abrir la galería.
 export function openLibrary(ownerId: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('generador-qr-' + ownerId, 1)
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore('variants', { keyPath: 'id' })
-      request.result.createObjectStore('png')
+    const request = indexedDB.open('generador-qr-' + ownerId, 2)
+    request.onupgradeneeded = event => {
+      if (event.oldVersion < 1) {
+        request.result.createObjectStore('variants', { keyPath: 'id' })
+        request.result.createObjectStore('png')
+      }
+      const history = request.result.createObjectStore('history', {keyPath:'id'})
+      history.createIndex('filename','filename',{unique:true})
+      history.createIndex('combination',['asset_id','params_key'],{unique:true})
+      request.result.createObjectStore('assets')
+      if (event.oldVersion === 1) {
+        const cursor = request.transaction!.objectStore('variants').openCursor()
+        cursor.onsuccess = () => {
+          if (!cursor.result) return
+          history.put(reservation(cursor.result.value))
+          cursor.result.continue()
+        }
+      }
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
@@ -15,10 +37,11 @@ export function openLibrary(ownerId: string): Promise<IDBDatabase> {
 
 export function saveVariant(db: IDBDatabase, item: LocalVariant, png: Blob): Promise<void> {
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(['variants', 'png'], 'readwrite')
+    const tx = db.transaction(['variants', 'png','history'], 'readwrite')
     tx.oncomplete = () => resolve()
     tx.onabort = () => reject(tx.error ?? new Error('No se pudo guardar el PNG.'))
     tx.objectStore('variants').add(item)
+    tx.objectStore('history').add(reservation(item))
     tx.objectStore('png').add(png, item.id)
   })
 }
@@ -37,6 +60,40 @@ async function read<T>(ownerId: string, store: string, query: (s: IDBObjectStore
 export async function localVariants(ownerId: string) {
   const items = await read<LocalVariant[]>(ownerId, 'variants', s => s.getAll())
   return items.sort((a, b) => b.created_at.localeCompare(a.created_at))
+}
+
+export function localHistory(ownerId:string) {
+  return read<HistoryRow[]>(ownerId,'history',store=>store.getAll())
+}
+
+export function cached<T>(ownerId:string, key:string) {
+  return read<T | undefined>(ownerId,'assets',store=>store.get(key))
+}
+
+export async function cacheAsset(ownerId:string, key:string, value:unknown) {
+  const db = await openLibrary(ownerId)
+  try {
+    await new Promise<void>((resolve,reject) => {
+      const tx = db.transaction('assets','readwrite')
+      tx.objectStore('assets').put(value,key)
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error)
+    })
+  } finally { db.close() }
+}
+
+export async function renamePending(item:LocalVariant, filename:string) {
+  const db = await openLibrary(item.owner_id)
+  try {
+    await new Promise<void>((resolve,reject) => {
+      const tx = db.transaction(['variants','history'],'readwrite')
+      const next = { ...item, filename }
+      tx.objectStore('history').put(reservation(next))
+      tx.objectStore('variants').put(next)
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error)
+    })
+  } finally { db.close() }
 }
 
 export async function localPng(ownerId: string, id: string) {

@@ -16,7 +16,8 @@ const png = { bytes: await readFile(new URL('./fixtures/qr.png', import.meta.url
 const thumbnail = { bytes: await readFile(new URL('./fixtures/costa.webp', import.meta.url)), type: 'image/webp' }
 
 function newLibrary() {
-  return { rows: new Map(), objects: new Map(), uploads: 0, active: 0, maxConcurrent: 0 }
+  return { rows: new Map(), objects: new Map(), uploads: 0, active: 0, maxConcurrent: 0,
+    history:new Map(), backgrounds:new Map(), usage:new Map() }
 }
 
 function sortedRows(library) {
@@ -28,6 +29,7 @@ function state(library) {
   return {
     rows: sortedRows(library), objects: [...library.objects.keys()],
     uploads: library.uploads, maxConcurrent: library.maxConcurrent,
+    history:[...library.history.values()], backgrounds:[...library.backgrounds.values()], usage:[...library.usage.values()],
   }
 }
 
@@ -129,6 +131,26 @@ async function testApi(req, res, next) {
     return send(200, [{ user_id: user.id }])
   }
   if (pathname === '/__test/state' && req.method === 'GET') return send(200, state(library))
+  const table = { '/rest/v1/backgrounds':library.backgrounds, '/rest/v1/asset_history':library.history,
+    '/rest/v1/asset_usage':library.usage }[pathname]
+  if (table) {
+    if (req.method === 'GET') {
+      const from = Number(searchParams.get('offset') ?? 0)
+      const filter = searchParams.get('id')
+      return send(200,[...table.values()].filter(r=>!filter || filter==='eq.'+r.id)
+        .slice(from,from+Number(searchParams.get('limit') ?? 500)))
+    }
+    if (req.method !== 'POST' || table===library.usage) return send(403,{})
+    const row = await new Response(req).json()
+    if (row.owner_id !== user.id) return send(403,{})
+    if (table===library.history) {
+      const conflict = [...table.values()].find(r=>r.id===row.id || r.filename===row.filename ||
+        (r.asset_id && r.asset_id===row.asset_id && r.params_key===row.params_key))
+      if (conflict) return send(409,{code:'23505',message:conflict.filename===row.filename?'asset_history_filename_key':'asset_history_pkey'})
+      table.set(row.id,row)
+    } else table.set(row.asset_id,row)
+    return send(201,row)
+  }
   if (pathname === '/__test/seed' && req.method === 'POST') {
     const count = Number(searchParams.get('count') ?? 21)
     if (!Number.isInteger(count) || count < 0 || count > 500) return send(400, { message: 'Número de filas inválido' })
@@ -154,7 +176,18 @@ async function testApi(req, res, next) {
       if (rows.some(row => !row.id || row.owner_id !== user.id || !validPath(row.storage_path))) {
         return send(403, { message: 'Acceso denegado', code: '42501' })
       }
-      for (const row of rows) library.rows.set(row.id, { ...library.rows.get(row.id), ...row })
+      for (const row of rows) {
+        if (row.asset_id && !library.rows.has(row.id)) {
+          const reserved = library.history.get(row.id)
+          if (!reserved || reserved.filename!==row.storage_path.split('/').pop() ||
+              reserved.params_key!==row.params_key) return send(409,{message:'Falta la reserva.'})
+          reserved.registered=true
+          const prev=library.usage.get(row.asset_id)
+          library.usage.set(row.asset_id,{owner_id:user.id,asset_id:row.asset_id,categoria:row.categoria,
+            name:row.background_name,veces_usado:(prev?.veces_usado??0)+1,ultima_fecha:row.created_at})
+        }
+        library.rows.set(row.id, { ...library.rows.get(row.id), ...row })
+      }
       return reply(rows, 201)
     }
     if (req.method === 'DELETE') {
@@ -176,7 +209,7 @@ async function testApi(req, res, next) {
     if (!Array.isArray(prefixes) || !prefixes.every(validPath)) return send(403, { message: 'Ruta denegada' })
     return send(200, prefixes.filter(path => library.objects.delete(path)).map(name => ({ name })))
   }
-  const key = pathname.match(/^\/storage\/v1\/object\/(?:authenticated\/)?images\/(.+)$/)?.[1]
+  const key = pathname.match(/^\/storage\/v1\/object\/(?:authenticated\/)?(?:images|backgrounds)\/(.+)$/)?.[1]
   if (key) {
     const path = decodeURIComponent(key)
     if (!validPath(path)) return send(403, { message: 'Ruta denegada' })

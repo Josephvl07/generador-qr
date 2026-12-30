@@ -5,6 +5,7 @@ import { blendFor, dHash, mulberry32, parameters, placement, SCAN_RETRIES } from
 import type { Height, Level, Parameters } from './variants'
 
 type Context = OffscreenCanvasRenderingContext2D
+type Background = ImageBitmap | OffscreenCanvas
 const radians = Math.PI / 180
 
 export function context(w: number, h = w) {
@@ -49,7 +50,7 @@ export function qrMasks(bitmap: ImageBitmap) {
 }
 
 // El color más frecuente y el centro de contraste guían el tono y el recorte.
-export function analyze(image: ImageBitmap) {
+export function analyze(image: Background) {
   const pixels = sample(image, context(32))
   const bins = new Map<number, number[]>()
   let primary = [0, 0, 0, 0]
@@ -80,8 +81,9 @@ export function analyze(image: ImageBitmap) {
 type Style = ReturnType<typeof analyze>
 type Masks = ReturnType<typeof qrMasks>
 
-function backdrop(ctx: Context, img: ImageBitmap, p: Parameters, style: Style, reference?: Style) {
-  const { width: w, height: h } = ctx.canvas
+// El selector de Express y la composición deben observar la misma zona de la foto.
+export function frame(img: Background, p: Parameters, style: Style, h: Height, reference?: Style) {
+  const w = 1080
   const a = p.angle * radians
   const c = Math.cos(a), s = Math.abs(Math.sin(a))
   const cropW = w * c + h * s, cropH = h * c + w * s
@@ -93,6 +95,12 @@ function backdrop(ctx: Context, img: ImageBitmap, p: Parameters, style: Style, r
   const x = ((1 - biasAmount) * p.panX - biasAmount * focus.cx) * (sw - cropW) / 2
   const y = ((1 - biasAmount) * p.panY - biasAmount * focus.cy) * (sh - cropH) / 2
   const bias = reference ? Math.max(-.15, Math.min(.15, (reference.light - style.light) / 500)) : 0
+  return { a, x, y, sw, sh, bias }
+}
+
+function backdrop(ctx: Context, img: Background, p: Parameters, style: Style, h: Height, reference?: Style) {
+  const w = ctx.canvas.width
+  const { a, x, y, sw, sh, bias } = frame(img, p, style, h, reference)
   ctx.fillStyle = 'white'
   ctx.fillRect(0, 0, w, h)
   ctx.save()
@@ -213,9 +221,9 @@ export function renderer(height: Height, level: Level, masks: Masks, reference?:
       expected.every((value, i) => code.binaryData[i] === value)
   }
 
-  function render(img: ImageBitmap, style: Style, seed: number) {
+  function render(img: Background, style: Style, seed: number) {
     const p = parameters(seed, level)
-    backdrop(base, img, p, style, reference)
+    backdrop(base, img, p, style, height, reference)
     for (let retry = 0; ; retry++) {
       const { side, x, y, angle, opacity } = placement(p, level, height, retry)
       out.drawImage(base.canvas, 0, 0)

@@ -1,0 +1,137 @@
+@layer components {
+  .sources { min-width: 0; }
+  .express-toggle, .preferences-panel, .usage-panel {
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--panel, #fcfbfa);
+  }
+  .express-toggle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .8rem;
+    width: 100%;
+    padding: .85rem 1rem;
+    margin-bottom: 1.4rem;
+    text-align: left;
+  }
+  .express-toggle[aria-checked=true] {
+    background: var(--selected, #fff6f1);
+    border-color: color-mix(in srgb, var(--color-accent) 40%, var(--line));
+  }
+  .express-toggle:hover:enabled { border-color: var(--color-accent); }
+  .express-copy { display: grid; gap: .15rem; }
+  .express-title, .saved-success, .asset-button, .asset-link, .usage-panel summary, .preference-footer p {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+  }
+  .express-title { font-size: 1.06rem; font-weight: 650; letter-spacing: -.02em; }
+  .express-title svg, .usage-panel summary > svg:first-child { color: var(--color-accent); }
+  #express-info { color: var(--quiet); font-size: .86rem; line-height: 1.4; }
+  .express-switch {
+    background: var(--border, #898480);
+    height: 1.6rem;
+    width: 2.85rem;
+    border-radius: 99px;
+    padding: .2rem;
+  }
+  .express-switch::after {
+    content: '';
+    display: block;
+    background: white;
+    aspect-ratio: 1;
+    height: 100%;
+    border-radius: 50%;
+    box-shadow: 0 1px 3px #210b0933;
+  }
+  .express-toggle[aria-checked=true] .express-switch { background: var(--color-accent); }
+  .express-toggle[aria-checked=true] .express-switch::after { transform: translateX(1.25rem); }
+  @media (prefers-reduced-motion: no-preference) {
+    .express-switch::after { transition: transform .15s ease-out; }
+  }
+  .express-samples { grid-column: 1/-1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .3rem; }
+  .express-samples > * { min-width: 0; width: 100%; aspect-ratio: 1.1; object-fit: cover; border-radius: .45rem; background: var(--line); }
+  .express-samples > span {
+    background: radial-gradient(ellipse at 20% 80%, #feb975, transparent 60%),
+      radial-gradient(ellipse at 80% 65%, #df6957, transparent 65%), linear-gradient(30deg, #992943, #ffb2c1 65%, #9d8bf6);
+  }
+  .saved-picker { margin-top: .4rem; }
+  .asset-link, .asset-button { font-size: .87rem; font-weight: 600; min-height: 2.375rem; }
+  .asset-link { color: var(--accent-text, #ac3013); }
+  .asset-link:enabled:hover { text-decoration: underline; }
+  .asset-link:disabled, .asset-button:disabled { opacity: .55; }
+  .asset-link[aria-expanded=true] > svg:last-child, .usage-panel[open] summary > svg:last-child { transform: rotate(180deg); }
+  .asset-filename { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .5rem; }
+  .save-background { margin-bottom: .65rem; }
+  .saved-success { color: var(--quiet); font-size: .87rem; }
+  .saved-success svg { color: var(--accent-text, #146345); }
+  .asset-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .asset-actions select, .asset-button, .preference select {
+    background: var(--control, white);
+    border: 1px solid var(--border, #dcd7d3);
+    border-radius: .7rem;
+    color: var(--color-ink);
+    padding: .55rem .75rem;
+    min-height: 2.65rem;
+    font-size: .9rem;
+  }
+  .asset-actions select { flex: 1 1 9.5rem; width: 0; min-width: 0; text-overflow: ellipsis; }
+  .asset-button { justify-content: center; }
+  .asset-button:enabled:hover { color: var(--accent-text, #ac3013); border-color: var(--color-accent); }
+  .asset-actions select:focus-visible, .preference select:focus-visible, .usage-panel summary:focus-visible {
+    outline: 2px solid var(--color-accent); outline-offset: 3px;
+  }
+  .preferences-panel { max-width: 43rem; padding: 1.5rem; margin-bottom: 3rem; }
+  .preferences-panel .express-title { font-size: 1.2rem; margin-bottom: .25rem; }
+  .preference, .preference-footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .preference { padding: 1.4rem 0; border-bottom: 1px solid var(--line); }
+  .preference label { font-weight: 620; letter-spacing: -.015em; }
+  .preference p, .preference-footer p, .usage-message { color: var(--quiet); font-size: .9rem; }
+  .preference p { max-width: 29rem; margin-top: .25rem; }
+  .preference select { width: 5.25rem; flex: none; font-weight: 600; font-size: 1rem; }
+  .preference-footer { flex-wrap: wrap; margin-top: .875rem; gap: .35rem; }
+  .preference-footer p { font-size: .825rem; }
+  .usage-panel { margin-bottom: 1.5rem; }
+  .usage-panel summary {
+    padding: .95rem 1.125rem;
+    font-size: .95rem;
+    font-weight: 620;
+    letter-spacing: -.01em;
+    cursor: pointer;
+    gap: .6rem;
+    border-radius: inherit;
+  }
+  .usage-panel summary::-webkit-details-marker { display: none; }
+  .usage-panel summary span { color: var(--quiet); font-weight: 450; font-size: .85rem; }
+  .usage-panel summary svg:last-child { margin-left: auto; }
+  .usage-breakdown { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 3rem; }
+  .usage-message, .usage-breakdown { padding: .25rem 1.125rem 1.125rem; }
+  .usage-breakdown h3 { font-size: .95rem; font-weight: 630; }
+  .usage-breakdown li {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) 4.75rem;
+    gap: .625rem;
+    font-size: .85rem;
+    margin-top: .6rem;
+  }
+  .usage-breakdown li span:last-child { text-align: right; color: var(--quiet); font-variant-numeric: tabular-nums; }
+  .usage-scale { display: block; background: var(--line); height: .35rem; border-radius: 1rem; }
+  .usage-scale > span { display: block; height: 100%; background: var(--color-accent); border-radius: inherit; }
+  @media (max-width: 46rem) {
+    .studio-bar nav { display: grid; grid-template-columns: auto auto auto; gap: .15rem; }
+    .studio-bar a { padding-inline: .15rem; gap: .25rem; }
+    .studio-bar a svg { flex: none; }
+    .usage-breakdown { grid-template-columns: minmax(0, 1fr); }
+    .preferences-panel { padding: 1.125rem; }
+    .preference { align-items: flex-start; gap: .75rem; }
+    .preference select { width: 4.25rem; padding-inline: .5rem; }
+    .asset-actions select { font-size: 1rem; }
+  }
+  @media (max-width: 24rem) {
+    .studio-bar nav a > svg, .usage-panel summary span { display: none; }
+    .asset-actions > :is(button, select) { flex-basis: 100%; }
+    .express-toggle { gap: .6rem; padding: .85rem; }
+  }
+}

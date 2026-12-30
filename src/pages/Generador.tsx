@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactElement } from 'react'
-import { Check, CloudCheck, CloudOff, ImagePlus, Images, LoaderCircle, LogOut, ScanQrCode, ShieldCheck, X } from 'lucide-react'
+import { Check, CloudCheck, CloudOff, ImagePlus, Images, LoaderCircle, LogOut, ScanQrCode, Settings, ShieldCheck, X } from 'lucide-react'
 import Biblioteca from './Biblioteca'
+import { Ajustes, useExpressSettings } from './Ajustes'
+import { ExpressToggle, MyBackgrounds, SaveBackground } from '../components/BackgroundLibrary'
 import { ImportZone } from '../components/ImportZone'
 import { Preview, useBlobUrl, type Output } from '../components/Preview'
 import { signOut } from '../lib/auth'
@@ -12,8 +14,9 @@ import { useBatch } from '../lib/useBatch'
 import type { BatchSettings } from '../types/batch'
 import './generador.css'
 import './lotes.css'
+import './express.css'
 
-type Background = { file: File; image: HTMLImageElement; id: string }
+type Background = { file: File; image: HTMLImageElement; id: string; savedCategory?: string }
 type Qr = { file: File; canvas?: HTMLCanvasElement }
 
 function Thumbnail({ item, active, disabled, select, remove }: {
@@ -42,12 +45,17 @@ export default function Generador({ email, ownerId, themeToggle }: {
 }) {
   const batch = useBatch(ownerId)
   const { uploads } = batch
-  const [library, setLibrary] = useState(location.hash === '#biblioteca')
+  const [route, setRoute] = useState(location.hash)
+  const library = route === '#biblioteca'
+  const preferences = route === '#ajustes'
+  const expressSettings = useExpressSettings(ownerId)
+  const [express, setExpress] = useState(false)
   const [revision, setRevision] = useState(0)
+  const [savedRevision, setSavedRevision] = useState(0)
   useEffect(() => {
     const navigate = () => {
-      setLibrary(location.hash === '#biblioteca')
-      window.scrollTo(0, 0)
+      setRoute(location.hash)
+      if (location.hash !== '#resultados') window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
@@ -73,7 +81,8 @@ export default function Generador({ email, ownerId, themeToggle }: {
   const qrUrl = useBlobUrl(qr?.file)
   const locked = generating || batch.running
   const busy = locked || loadingBg || loadingQr || loadingRef
-  const ready = backgrounds.length >= 2 && !!qr && !!selected
+  const manualReady = backgrounds.length >= 2 && !!qr && !!selected
+  const batchReady = express ? !!qr : manualReady
 
   async function exit() {
     setLeaving(true)
@@ -86,13 +95,13 @@ export default function Generador({ email, ownerId, themeToggle }: {
     setError(undefined)
   }
 
-  async function addBackgrounds(files: File[]) {
+  async function addBackgrounds(files: File[], savedCategory?: string) {
     setLoadingBg(true)
     try {
       const additions: Background[] = []
       for (const file of files) {
-        const image = await importImage(file, 'background')
-        additions.push({ file, image, id: crypto.randomUUID() })
+        const image = savedCategory ? await loadImage(file) : await importImage(file, 'background')
+        additions.push({ file, image, id: crypto.randomUUID(), savedCategory })
       }
       setBackgrounds([...backgrounds, ...additions])
       if (!selected) setSelected(additions[0])
@@ -129,7 +138,7 @@ export default function Generador({ email, ownerId, themeToggle }: {
   }
 
   async function generate() {
-    if (!ready || busy) return
+    if (!manualReady || busy) return
     setGenerating(true)
     clearOutput()
     try {
@@ -166,8 +175,9 @@ export default function Generador({ email, ownerId, themeToggle }: {
 
       <div className="studio-inner studio-bar">
         <nav aria-label="Principal">
-          <a href="#generador" aria-current={!library ? 'page' : undefined}><ScanQrCode size={17} />Generador</a>
+          <a href="#generador" aria-current={!library && !preferences ? 'page' : undefined}><ScanQrCode size={17} />Generador</a>
           <a href="#biblioteca" aria-current={library ? 'page' : undefined}><Images size={17} />Biblioteca</a>
+          <a href="#ajustes" aria-current={preferences ? 'page' : undefined}><Settings size={17} />Ajustes</a>
         </nav>
         <div className="sync-status" role="status">
           {!uploads.online ? <CloudOff size={16} /> : uploads.busy
@@ -179,12 +189,14 @@ export default function Generador({ email, ownerId, themeToggle }: {
         </div>
       </div>
       {library && <Biblioteca ownerId={ownerId} revision={revision} onDeleted={batch.remove} />}
-      <main className="studio-inner" hidden={library}>
+      {preferences && <Ajustes {...expressSettings} />}
+      <main className="studio-inner" hidden={library || preferences}>
         <div className="studio-heading mode-heading">
           <div>
             <h1>{single ? 'Composición de prueba' : 'Generación por lotes'}</h1>
             <p>{single ? 'Elige un fondo para combinarlo con tu QR y comprobar su lectura.'
-              : 'Crea variantes de tus fotos y comprueba la lectura de cada QR.'}</p>
+              : express ? 'Importa tu QR y genera el lote con fondos elegidos automáticamente.'
+                : 'Crea variantes de tus fotos y comprueba la lectura de cada QR.'}</p>
           </div>
           <div role="group" aria-label="Modo de generación" className="mode-switch">
             <button type="button" disabled={busy} aria-pressed={!single} onClick={() => setSingle(false)}>Lote</button>
@@ -194,29 +206,43 @@ export default function Generador({ email, ownerId, themeToggle }: {
 
         <div className="workbench">
           <div className="sources">
-            <section aria-labelledby="background-heading">
+            {!single && <ExpressToggle active={express} disabled={busy} toggle={() => {
+              setExpress(value => !value)
+              clearOutput()
+            }} />}
+            {(single || !express) && <section aria-labelledby="background-heading">
               <div className="section-heading">
                 <h2 id="background-heading">Imágenes de fondo</h2>
                 <span className="file-count">{backgrounds.length} de 5</span>
               </div>
               <ImportZone kind="background" remaining={5 - backgrounds.length} busy={loadingBg}
                 disabled={locked} onImport={addBackgrounds} />
+              {!single && backgrounds.length < 5 && <MyBackgrounds ownerId={ownerId} disabled={busy} revision={savedRevision}
+                load={async (file, category) => addBackgrounds([file], category)}
+                setBusy={setLoadingBg} />}
               {backgrounds.length > 0 && (
                 <>
                   <div className="thumbs">
                     {backgrounds.map(item => (
-                      <Thumbnail key={item.id} item={item} active={single && selected === item} disabled={locked || loadingBg}
+                      <Thumbnail key={item.id} item={item} active={selected === item} disabled={locked || loadingBg}
                         select={() => { if (selected !== item) { setSelected(item); clearOutput() } }}
                         remove={() => removeBackground(item)} />
                     ))}
                   </div>
+                  {!single && selected && <SaveBackground key={selected.id} file={selected.file} ownerId={ownerId}
+                    savedCategory={selected.savedCategory} disabled={busy} onSaved={category => {
+                      const updated = { ...selected, savedCategory: category }
+                      setSavedRevision(previous => previous + 1)
+                      setBackgrounds(items => items.map(item => item.id === updated.id ? updated : item))
+                      setSelected(item => item?.id === updated.id ? updated : item)
+                    }} />}
                   <p className="source-hint">
                     {backgrounds.length === 1 ? 'Agrega un fondo más para continuar.' : single
                       ? 'Selecciona la foto que quieres probar.' : 'Se usarán todos los fondos del lote.'}
                   </p>
                 </>
               )}
-            </section>
+            </section>}
 
             <section aria-labelledby="qr-heading">
               <div className="section-heading">
@@ -248,7 +274,7 @@ export default function Generador({ email, ownerId, themeToggle }: {
                 </>}
               </ImportZone>
             </section>}
-            {single && <button type="button" className="primary-button" disabled={busy || !ready} onClick={generate}>
+            {single && <button type="button" className="primary-button" disabled={busy || !manualReady} onClick={generate}>
               {generating ? <LoaderCircle className="motion-safe:animate-spin" size={20} aria-hidden="true" />
                 : <ImagePlus size={20} aria-hidden="true" />}
               {generating ? 'Generando…' : 'Generar prueba'}
@@ -256,14 +282,19 @@ export default function Generador({ email, ownerId, themeToggle }: {
             {error && <p role="alert" className="import-error">{error}</p>}
             <p className="privacy-note"><ShieldCheck size={16} aria-hidden="true" /> {single
               ? 'La prueba se queda en este dispositivo.'
-              : 'Solo los resultados del lote se suben a tu biblioteca privada.'}</p>
+              : express ? 'Tu QR y la referencia se procesan en este dispositivo.'
+                : 'Se suben los resultados y los fondos que decidas guardar.'}</p>
           </div>
 
           {single ? <Preview background={selected?.file} output={output} />
             : <BatchControls batch={batch} settings={settings} change={setSettings}
-                backgrounds={backgrounds.length} disabled={busy || !ready}
+                express={express} backgrounds={backgrounds.length} disabled={busy || !batchReady}
                 generate={() => {
-                  if (ready && !busy) batch.start({ ...settings, backgrounds: backgrounds.map(v => v.file), qr: qr.file, reference })
+                  if (batchReady && qr && !busy) batch.start({
+                    ...settings, qr: qr.file, reference,
+                    backgrounds: express ? [] : backgrounds.map(v => v.file),
+                    express: express ? expressSettings.values : undefined,
+                  })
                 }} />}
         </div>
         {!single && <BatchGallery batch={batch} ownerId={ownerId} />}

@@ -13,15 +13,16 @@ type Props = {
   settings: BatchSettings
   change: (settings: BatchSettings) => void
   backgrounds: number
+  express: boolean
   disabled: boolean
   batch: BatchState
   generate: () => void
 }
 
-export function BatchControls({ settings, change, backgrounds, disabled, batch, generate }: Props) {
+export function BatchControls({ settings, change, backgrounds, express, disabled, batch, generate }: Props) {
   const { level, height, count } = settings
   const { progress, running, ready } = batch
-  const total = count * backgrounds
+  const total = express ? count : count * backgrounds
   return (
     <section className="batch-controls" aria-label="Configuración del lote">
       <fieldset disabled={running} className="batch-options">
@@ -48,7 +49,7 @@ export function BatchControls({ settings, change, backgrounds, disabled, batch, 
         <p>{descriptions[level]}</p>
       </fieldset>
       <div className="count-control">
-        <label htmlFor="count">Variantes por fondo<small>Entre 10 y 20</small></label>
+        <label htmlFor="count">{express ? 'Variantes por lote' : 'Variantes por fondo'}<small>Entre 10 y 20</small></label>
         <div>
           <button type="button" aria-label="Restar una variante" disabled={running || count <= 10}
             onClick={() => change({ ...settings, count: count - 1 })}><Minus size={17} /></button>
@@ -68,7 +69,7 @@ export function BatchControls({ settings, change, backgrounds, disabled, batch, 
       {progress.total > 0 && !batch.error && (
         <div className="batch-progress">
           <div role="status">
-            {running ? `Variante ${progress.current} de ${progress.total}`
+            {running && express && !progress.current ? 'Seleccionando fondos…' : running ? `Variante ${progress.current} de ${progress.total}`
               : `${progress.current} PNG guardados en ${(progress.elapsed / 1000).toFixed(1)} s`}
             <a href="#resultados">Ver lote</a>
           </div>

@@ -1,13 +1,13 @@
 import type { Generation, LocalVariant } from '../types/batch'
 import { expireSession, getSession } from './auth'
 import { supabase } from './supabase'
-import { finishLocal, localPng, localVariant } from './batch-store'
+import { finishLocal, localPng, localVariant, renamePending, reservation } from './batch-store'
 import { MIN_DISTANCE, nearest } from './variants'
 
 export type CloudRow = Generation & { owner_id: string; storage_path: string }
 export type LibraryFilter = { date: string; level: string }
 
-async function clientFor(ownerId: string) {
+export async function clientFor(ownerId: string) {
   const session = await getSession()
   if (!supabase || !session || session.user.id !== ownerId) {
     throw new Error('La sesión del propietario ya no está disponible.')
@@ -15,7 +15,7 @@ async function clientFor(ownerId: string) {
   return supabase
 }
 
-function check(error: unknown, status?: number) {
+export function check(error: unknown, status?: number) {
   if (!error) return
   const failure = error as { status?: number; statusCode?: string }
   const code = status ?? failure.status ?? Number(failure.statusCode)
@@ -32,15 +32,47 @@ function generation(item: LocalVariant): CloudRow {
     min_hamming_distance, width, height, seed } = item
   const storage_path = [owner_id, created_at.slice(0, 7), item.filename].join('/')
   return { id, owner_id, created_at, background_name, level, scan_ok, low_diversity,
+    asset_id:item.asset_id, categoria:item.categoria, params_key:item.params_key, batch_id:item.batch_id,
     min_hamming_distance, storage_path, width, height, seed }
+}
+
+// La inserción con dos restricciones UNIQUE es también la comprobación atómica.
+// Una respuesta perdida puede dejar una reserva legítima para el mismo UUID.
+async function reserve(client: Awaited<ReturnType<typeof clientFor>>, item:LocalVariant, signal:AbortSignal) {
+  for (let i=0; i<8; i++) {
+    const row = { ...reservation(item), owner_id:item.owner_id }
+    const attempt = await client.from('asset_history').insert(row).abortSignal(signal)
+    if (!attempt.error) return
+    if (attempt.error.code !== '23505') check(attempt.error,attempt.status)
+    const existing = await client.from('asset_history').select('id,filename,asset_id,params_key,registered')
+      .eq('owner_id',item.owner_id).eq('id',item.id).abortSignal(signal)
+    check(existing.error,existing.status)
+    const match = existing.data?.[0]
+    if (match && match.filename === item.filename && match.params_key === row.params_key &&
+        match.asset_id === row.asset_id) return match.registered
+    if (match || !attempt.error.message.includes('filename')) check(attempt.error,409)
+    const filename = crypto.randomUUID().slice(0,5) + '-' + Date.now() + '-' + item.seed + '.png'
+    await renamePending(item,filename)
+    item.filename = filename
+  }
+  throw new Error('No se pudo reservar un nombre único.')
 }
 
 async function upload(ownerId: string, id: string, signal: AbortSignal) {
   const item = await localVariant(ownerId, id)
   if (!item?.pending_upload) return item?.storage_path ?? null
   if (item.owner_id !== ownerId) throw new Error('Propietario incorrecto.')
-  const row = generation(item)
   const client = await clientFor(ownerId)
+  if (await reserve(client,item,signal)) {
+    // Se perdió la confirmación. Nunca recrear archivos ya borrados desde otro dispositivo.
+    const previous = await client.from('generations').select('storage_path')
+      .eq('owner_id',ownerId).eq('id',item.id).abortSignal(signal)
+    check(previous.error,previous.status)
+    const path = previous.data?.[0]?.storage_path ?? null
+    await finishLocal(ownerId,id,path)
+    return path
+  }
+  const row = generation(item)
   const storage = client.storage.from('images')
   const png = await localPng(ownerId, id)
   // IDs y rutas estables incluso si se pierde la respuesta después del commit.

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { PGlite } from '@electric-sql/pglite'
@@ -133,4 +134,142 @@ test('Políticas de la biblioteca privada en PostgreSQL', async t => {
     assert.deepEqual(await rows('select name from storage.objects'), [{ name: 'banner.jpg' }])
     assert.deepEqual(await rows('select background_name from public.generations'), [{ background_name: 'anterior.png' }])
   })
+
+  const asset = 'user-' + 'a'.repeat(64)
+  const assetPath = owner + '/' + asset + '.jpg'
+  const id = randomUUID(), batch = randomUUID()
+  const filename = 'ea031-1796974219999-43.png'
+  const background = (who, path) => query(`
+    insert into storage.objects(bucket_id, name, owner_id) values ('backgrounds', $1, $2)
+    on conflict (bucket_id, name) do update set owner_id = excluded.owner_id`, [path, who])
+  const catalog = who => query(`
+    insert into public.backgrounds(owner_id, asset_id, name, categoria) values ($1, $2, 'Río', 'paisajes')
+    on conflict (owner_id, asset_id) do update set name=excluded.name`, [who, asset])
+  const reserve = (who, rowId, name, key, assetId = asset) => query(`
+    insert into public.asset_history(owner_id, id, filename, asset_id, categoria, params_key, batch_id)
+    values ($1, $2, $3, $4, 'paisajes', $5, $6)`, [who, rowId, name, assetId, key, batch])
+  const upload = (rowId, name, key, month = '2026-12', date = '2026-12-11') => query(`
+    insert into public.generations(id, background_name, level, scan_ok, low_diversity, storage_path,
+      width, height, seed, asset_id, categoria, params_key, batch_id, created_at)
+    values ($1, 'Río', 'Medio', true, false, $2, 1080, 1080, 43, $3, 'paisajes', $4, $5, $6)
+    on conflict (id) do update set scan_ok=excluded.scan_ok`,
+  [rowId, owner + '/' + month + '/' + name, asset, key, batch, date])
+  const usage = () => rows(`select asset_id, categoria, name, veces_usado::int as total,
+    to_char(ultima_fecha at time zone 'UTC', 'YYYY-MM-DD') as day from public.asset_usage`)
+  const collision = operation => assert.rejects(operation, { code: '23505' })
+
+  await t.test('04-express se puede reaplicar, reserva nombres previos y conserva images privado', async () => {
+    await login(owner)
+    await addRow(png)
+    await addObject(png)
+    await db.exec('reset role')
+    const express = await migration('04-express')
+    await db.exec(express)
+    await db.exec(express)
+    assert.deepEqual(await rows('select id, public from storage.buckets order by id'), [
+      { id: 'backgrounds', public: false }, { id: 'images', public: false }, { id: 'otro', public: true },
+    ])
+    assert.deepEqual(await rows(`select relname from pg_class where relrowsecurity and oid in
+      ('public.backgrounds'::regclass, 'public.asset_history'::regclass, 'public.asset_usage'::regclass)
+      order by relname`), [{ relname: 'asset_history' }, { relname: 'asset_usage' }, { relname: 'backgrounds' }])
+    await login(owner)
+    assert.deepEqual(await rows('select filename, asset_id, registered from public.asset_history'),
+      [{ filename: png.split('/').at(-1), asset_id: null, registered: true }])
+    assert.deepEqual(await usage(), [])
+    await collision(reserve(owner, randomUUID(), png.split('/').at(-1), 'distinta'))
+    await addObject(thumb)
+    await addRow(png)
+    await denied(addObject(png.replace(owner, other)))
+    await denied(addRow(png.replace(owner, other)))
+  })
+
+  await t.test('solo el titular puede catalogar y guardar JPEG en su carpeta de backgrounds', async () => {
+    await login(owner)
+    await catalog(owner)
+    await catalog(owner)
+    await background(owner, assetPath)
+    await background(owner, assetPath)
+    assert.deepEqual(await rows('select asset_id, categoria from public.backgrounds'),
+      [{ asset_id: asset, categoria: 'paisajes' }])
+    assert.deepEqual(await rows("select name from storage.objects where bucket_id='backgrounds'"),
+      [{ name: assetPath }])
+    await denied(catalog(other))
+    await denied(background(other, assetPath.replace(owner, other)))
+    await denied(background(owner, assetPath.replace(owner, other)))
+    await denied(background(owner, assetPath.replace('.jpg', '.html')))
+    await denied(background(owner, assetPath.replace('/user-', '/../user-')))
+    await denied(query("update public.backgrounds set owner_id=$1", [other]))
+    await denied(query("update storage.objects set owner_id=$1 where bucket_id='backgrounds'", [other]))
+    await assert.rejects(query("update public.backgrounds set categoria='inexistente'"), { code: '23514' })
+  })
+
+  await t.test('un reintento, una corrección del escaneo o un nombre ocupado no aumentan el uso', async () => {
+    await login(owner)
+    await reserve(owner, id, filename, 'firma-1')
+    assert.deepEqual(await usage(), [])
+    await assert.rejects(upload(id, filename, 'otra-firma'), /reserva/i)
+    assert.deepEqual(await rows('select registered from public.asset_history where id=$1', [id]), [{ registered: false }])
+    await denied(query('update public.asset_history set registered=false where id=$1', [id]))
+    await assert.rejects(upload(randomUUID(), 'incompleta.png', null), /metadatos/i)
+    await upload(id, filename, 'firma-1')
+    assert.deepEqual(await rows('select registered from public.asset_history where id=$1', [id]), [{ registered: true }])
+    await upload(id, filename, 'firma-1')
+    await query('update public.generations set min_hamming_distance=16 where id=$1', [id])
+    await assert.rejects(query("update public.generations set params_key='otra' where id=$1", [id]), /identidad/i)
+    await collision(reserve(owner, randomUUID(), filename, 'otra'))
+    await collision(reserve(owner, randomUUID(), 'otro.png', 'firma-1'))
+    await collision(upload(randomUUID(), filename, 'otra', '2027-01'))
+    await collision(upload(randomUUID(), 'otro.png', 'firma-1'))
+    assert.deepEqual(await usage(), [
+      { asset_id: asset, categoria: 'paisajes', name: 'Río', total: 1, day: '2026-12-11' },
+    ])
+    await upload(randomUUID(), 'anterior.png', 'firma-2', '2026-11', '2026-11-15')
+    const [stats] = await usage()
+    assert.equal(stats.total, 2)
+    assert.equal(stats.day, '2026-12-11')
+    assert.equal((await rows('select * from public.generations where asset_id is not null')).length, 2)
+  })
+
+  await t.test('las reservas sobreviven al borrado y la firma solo se puede reutilizar en otro fondo', async () => {
+    await login(owner)
+    assert.equal((await query('delete from public.generations where id=$1', [id])).affectedRows, 1)
+    assert.deepEqual(await rows('select filename, params_key, registered from public.asset_history where id=$1', [id]),
+      [{ filename, params_key: 'firma-1', registered: true }])
+    assert.equal((await query('update public.asset_history set registered=false where id=$1', [id])).affectedRows, 0)
+    await assert.rejects(upload(id, filename, 'firma-1'), /reserva/i)
+    assert.deepEqual(await rows('select id from public.generations where id=$1', [id]), [])
+    await collision(reserve(owner, randomUUID(), filename, 'otra-firma'))
+    await collision(upload(randomUUID(), 'nombre-nuevo.png', 'firma-1'))
+    await reserve(owner, randomUUID(), 'nombre-nuevo.png', 'firma-1', 'otro-fondo')
+    await denied(query('delete from public.asset_history where id=$1', [id]))
+    await denied(query("update public.asset_history set filename='falso.png' where id=$1", [id]))
+    assert.equal((await usage())[0].total, 2)
+  })
+
+  for (const who of [null, other]) {
+    await t.test(`Express aísla catálogo, historial, uso, imágenes y fondos de ${who ? 'otra cuenta' : 'anon'}`, async () => {
+      await login(who)
+      for (const table of ['backgrounds', 'asset_history', 'asset_usage', 'generations']) {
+        const read = rows('select * from public.' + table)
+        if (who) assert.deepEqual(await read, [])
+        else await denied(read)
+      }
+      assert.deepEqual(await rows('select name from storage.objects'), [{ name: 'banner.jpg' }])
+      for (const claimed of who ? [other, owner] : [owner]) {
+        await denied(catalog(claimed))
+        await denied(reserve(claimed, randomUUID(), 'prohibido.png', 'intento'))
+        await denied(query(`insert into public.asset_usage(owner_id,asset_id,categoria,name,ultima_fecha)
+          values ($1,'prohibido','texturas','papel',now())`, [claimed]))
+        await denied(background(claimed, claimed + '/user-' + 'b'.repeat(64) + '.jpg'))
+        await denied(addObject(png.replace(owner, claimed).replace('abc12', 'otro'), claimed))
+        await denied(addRow(png.replace(owner, claimed).replace('abc12', 'otro'), claimed))
+      }
+      assert.equal((await query("delete from storage.objects where bucket_id in ('images','backgrounds')")).affectedRows, 0)
+      if (who) {
+        assert.equal((await query('update public.asset_history set registered=true')).affectedRows, 0)
+        assert.equal((await query("update public.asset_usage set veces_usado=999")).affectedRows, 0)
+        assert.equal((await query("update public.backgrounds set name='otro'")).affectedRows, 0)
+      }
+    })
+  }
 })
