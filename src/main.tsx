@@ -5,8 +5,9 @@ import './styles.css'
 import { App } from './App'
 
 // Acceso directo con su propia ruta en Pages, incluso con la caché de versiones anteriores.
-if (['/portadas','/portadas/','/portadas/index.html'].includes(location.pathname) && !location.hash) {
-  history.replaceState(history.state, '', '/' + location.search + '#portadas')
+const page = /^\/(portadas|disenador)(?:\/(?:index\.html)?)?$/.exec(location.pathname)
+if (page && !location.hash) {
+  history.replaceState(history.state, '', '/' + location.search + '#' + page[1])
 }
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

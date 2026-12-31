@@ -12,7 +12,7 @@ La interfaz sigue el tema del sistema hasta que elijas **Modo oscuro** o **Modo 
 
 ## Generación automática de 20 imágenes
 
-**Generador** abre siempre en automático. Basta con el QR original en PNG de al menos 300 × 300 px.
+**Generador → Original** abre en automático. Basta con el QR original en PNG de al menos 300 × 300 px. La pestaña **Diseñador QR** es independiente. Ambas versiones usan la misma Biblioteca privada.
 
 1. Elige el camuflaje. **Conservador** deja el QR más visible, **Medio** equilibra visibilidad y mezcla con el fondo, y **Agresivo** lo hace más discreto. El nivel inicial es Medio y el navegador recuerda el último elegido para esa cuenta.
 2. Pulsa **Subir QR y generar 20** o arrastra el PNG. La generación arranca en cuanto se valida el archivo. Los fondos se eligen automáticamente.
@@ -21,11 +21,23 @@ La interfaz sigue el tema del sistema hasta que elijas **Modo oscuro** o **Modo 
 
 En **Más opciones** puedes elegir el formato vertical o añadir una referencia visual antes de importar el QR. El formato inicial es cuadrado. La aplicación no impone una cuota acumulada de tandas. El espacio disponible en el dispositivo y en Supabase condiciona cuántas imágenes puedes conservar. Las subidas pendientes no impiden iniciar otra tanda.
 
+### Diseñador QR
+
+Abre el [Diseñador QR](https://qr.pecesito67.com/disenador/) y pega un enlace HTTP o HTTPS o importa el PNG de un QR. La lectura ocurre en el navegador sin visitar el enlace. Con **Desde imagen** y **Rotar estilos** desactivado se usa el archivo original, incluso si contiene texto en lugar de una URL.
+
+Elige Clásico, Redondeado, Puntos, Diamante, Gradiente o Combo. **Colores, esquinas y centro** permite cambiar la paleta y los ojos del QR y añadir un emoji o un logo. **Descargar QR** exporta el estilo de la vista previa como PNG independiente. Para el lote, revisa los fondos y pulsa **Generar 20 imágenes**.
+
+- Los QR redibujados se codifican con nivel H y contraste mínimo de 4,5 a 1. Se comprueba que la URL coincida a 512, 250 y 200 px. El emblema ocupa como máximo el 18 % del lado del código. Una lectura en pantalla puede variar según el teléfono.
+- **Rotar estilos** empieza activado. Los estilos de igual peso se reparten por turnos, priorizando los menos recientes por enlace. Un diseño que falla a 250 o 200 px recibe la mitad de peso. Los que fallan a 512 px se apartan del lote. En **Ajustes → Estilos favoritos** una estrella duplica el peso y la casilla permite excluir un estilo. Con **Desde enlace**, desactiva la rotación para fijar el estilo de la vista previa.
+- Los enlaces guardados, nombres y estilos utilizados quedan en el almacenamiento local de esa cuenta y dispositivo. **Biblioteca → Estadísticas del Diseñador QR** muestra lecturas y usos acumulados, y las imágenes aún guardadas por enlace. Supabase agrupa los estilos por un identificador SHA-256 de la URL. En otro dispositivo verás un identificador corto hasta que guardes allí ese mismo enlace. El QR de cada imagen sigue conteniendo el destino y puede leerse al compartirla.
+
 ### Selección de fondos
 
 Abre **afterlive** desde el menú principal o entra directamente en [la galería privada](https://qr.pecesito67.com/portadas/). También puedes pulsar **Elegir portadas** en el generador. Recorre las fotos de 24 en 24 o ve directamente al número de una portada. El navegador recuerda la colección que prefieras. **Paisajes** combina solo paisajes y cielos.
 
 - Marca portadas, incluso en páginas distintas, y pulsa **Añadir a mi selección**. Mientras haya elegidas solo se usarán esas. Cuando quites la última de la selección se volverán a usar todas las disponibles.
+- En **Elegidas**, marca una o más fotos y pulsa **Añadir a favoritas**. Puedes consultar la pestaña **Favoritas** y generar con **Solo favoritas**. Quitar la estrella conserva la elección. Sacar la foto de Elegidas o enviarla a la papelera quita la estrella.
+- **Portada individual** abre la galería. **Usar portada** fija esa foto para las 20 composiciones sin modificar tus listas. Para volver a rotar las fotos, pulsa **Elegidas** o **Todas** en el generador.
 - **Enviar a papelera** las aparta del generador. Desde **Papelera** puedes restaurarlas o confirmar **Eliminar definitivamente**. Se conserva el identificador de baja para impedir que se reincorporen. Tus PNG ya generados y los originales de AfterliveHub se conservan.
 - La lista se guarda por cuenta. El generador da prioridad a las portadas menos usadas. Con menos de 20 disponibles crea varias composiciones de cada una hasta completar la tanda. Para conservar más del encuadre de las portadas altas, prueba **Más opciones → Vertical**.
 - Las fotos se descargan a petición y se guardan en el navegador para reutilizarlas. La sincronización consulta las novedades del catálogo público al abrir la colección cuando han pasado seis horas, al recuperar conexión o al pulsar **Actualizar**. Se limita a seis páginas por recorrido y recuerda dónde continuar. Solo usa lecturas públicas del catálogo y de portadas.
@@ -144,6 +156,8 @@ insert into public.qr_owner (user_id) values ('TU_UUID'::uuid);
 Ejecuta en orden [02-generations.sql](supabase/02-generations.sql), [03-cloud.sql](supabase/03-cloud.sql), [04-express.sql](supabase/04-express.sql) y la [migración de la cola de publicación](supabase/migrations/20261230155952_publication_queue.sql). Aplica solo los scripts pendientes antes de actualizar la web. Usa un proyecto dedicado para evitar reutilizar buckets ajenos. El tercer script añade `owner_id`, crea el bucket privado `images` y establece los índices de paginación.
 
 Para **afterlive**, aplica también la [migración del catálogo](supabase/migrations/20261231023429_private_qr_covers.sql) y despliega la [función privada](supabase/functions/qr-covers/index.ts) desde la raíz con `npx supabase functions deploy qr-covers --project-ref TU_PROYECTO`. Conserva la verificación JWT. La función consulta PostgREST con la sesión de quien ha entrado y la clave pública del proyecto. La tabla `qr_covers` guarda identificadores, posiciones y preferencias. Solo el titular puede consultarla y cambiar el estado. Las portadas y el índice de la cuenta no forman parte de los archivos de GitHub Pages. En una instalación vacía usa **Actualizar** para incorporar las páginas siguientes.
+
+Después aplica la [migración de favoritas y del diseñador](supabase/migrations/20261231035454_designer_and_favorites.sql). Mantiene las selecciones, permite al titular actualizar sus estrellas y añade los campos de estilo en `generations`. Los contadores de `qr_styles` se actualizan al insertar o borrar una imagen. Reintentar una subida con el mismo identificador conserva el recuento. Los lotes originales dejan los campos de diseño vacíos.
 
 La migración de la cola se ejecuta una sola vez. Mantén `qr_private` fuera de los esquemas expuestos por la API. Sus tablas de reservas e historial tienen RLS. La función `public.qr_publication_queue` se ejecuta con los permisos del usuario autenticado, comprueba que sea el titular y serializa las operaciones de su cuenta. Las reservas vencidas se excluyen de inmediato y se purgan en la siguiente escritura, sin necesidad de tareas programadas.
 

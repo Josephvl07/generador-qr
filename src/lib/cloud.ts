@@ -33,6 +33,7 @@ function generation(item: LocalVariant): CloudRow {
     min_hamming_distance, width, height, seed } = item
   const storage_path = [owner_id, created_at.slice(0, 7), item.filename].join('/')
   return { id, owner_id, created_at, background_name, level, scan_ok, low_diversity,
+    ...(item.qr_style && {qr_style:item.qr_style, qr_link:item.qr_link, qr_colors:item.qr_colors, qr_readability:item.qr_readability}),
     asset_id:item.asset_id, categoria:item.categoria, params_key:item.params_key, batch_id:item.batch_id,
     min_hamming_distance, storage_path, width, height, seed }
 }

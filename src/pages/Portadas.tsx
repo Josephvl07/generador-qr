@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Image as Photo, LoaderCircle, RefreshCw,
+import { ArrowLeft, ArrowUpRight, Bookmark, BookmarkMinus, BookmarkPlus, Check,
+  ChevronLeft, ChevronRight, Image as Photo, LoaderCircle, RefreshCw,
   RotateCcw, SquareCheckBig, Star, StarOff, Trash2, WifiOff, X } from 'lucide-react'
-import { coverFiles, CoverError, setCoverState, syncCovers, type Cover } from '../lib/covers'
+import { coverFiles, CoverError, setCoverFavorite, setCoverState, syncCovers, type Cover } from '../lib/covers'
 import { useBlobUrl } from '../components/Preview'
 import './portadas.css'
 
@@ -13,10 +14,12 @@ type Props = {
   refresh: () => Promise<void>
   busy: boolean
   onUseCovers?: () => void
+  returnDesigner?: boolean
+  onChooseCover?: (cover: Cover) => void
 }
 
 const pageSize = 24
-const tabs = { all: 'Todas', selected: 'Elegidas', trash: 'Papelera' }
+const tabs = { all: 'Todas', selected: 'Elegidas', favorite: 'Favoritas', trash: 'Papelera' }
 type Filter = keyof typeof tabs
 type Confirmation = { target: 'trash' | 'removed'; rows: Cover[] }
 
@@ -92,7 +95,7 @@ function Confirm({ request, cancel, confirm, locked }: {
       {total > 12 && ' y ' + (total - 12) + ' más'}</p>
     <p id="cover-confirm-message">{permanent
       ? 'Se eliminarán solo de este generador. No podrás restaurarlas.'
-      : 'El generador dejará de usarlas. Podrás restaurarlas desde la papelera.'} Los originales de AfterliveHub se conservan.</p>
+      : 'Podrás restaurarlas desde la papelera. Volverán sin selección ni estrella.'} Los originales de AfterliveHub se conservan.</p>
     <div>
       <button type="button" onClick={cancel}>Cancelar</button>
       <button type="button" className="cover-danger" disabled={locked} onClick={confirm}>
@@ -106,7 +109,7 @@ export default function Portadas(props: Props) {
   return <Gallery key={props.ownerId} {...props} />
 }
 
-function Gallery({ ownerId, covers, loading, error, refresh, busy, onUseCovers }: Props) {
+function Gallery({ ownerId, covers, loading, error, refresh, busy, onUseCovers, onChooseCover, returnDesigner }: Props) {
   const [filter, setFilter] = useState<Filter>('all')
   const [page, setPage] = useState(0)
   const [marked, setMarked] = useState<Set<string>>(new Set())
@@ -143,6 +146,7 @@ function Gallery({ ownerId, covers, loading, error, refresh, busy, onUseCovers }
     return {
       all: ordered.filter(row => row.state === 'available' || row.state === 'selected'),
       selected: ordered.filter(row => row.state === 'selected'),
+      favorite: ordered.filter(row => row.state === 'selected' && row.favorite),
       trash: ordered.filter(row => row.state === 'trash'),
     }
   }, [covers])
@@ -153,6 +157,7 @@ function Gallery({ ownerId, covers, loading, error, refresh, busy, onUseCovers }
   const { files, failed, retry } = useCoverFiles(ownerId, visible.map(row => row.id).join(','), online)
   const markedRows = list.filter(row => marked.has(row.id))
   const count = markedRows.length
+  const onlySelected = count > 0 && markedRows.every(row => row.state === 'selected')
   const onPage = visible.filter(row => marked.has(row.id)).length
   const wholePage = onPage === visible.length
 
@@ -180,7 +185,7 @@ function Gallery({ ownerId, covers, loading, error, refresh, busy, onUseCovers }
     })
   }
 
-  async function update(target?: Cover['state'], rows: Cover[] = []) {
+  async function update(target?: Cover['state'] | 'favorite' | 'unfavorite', rows: Cover[] = []) {
     if (active.current || paused || !online || (target && busy)) return
     active.current = true
     setSaving(true)
@@ -190,15 +195,23 @@ function Gallery({ ownerId, covers, loading, error, refresh, busy, onUseCovers }
     let saved = false
     try {
       if (target) {
-        const ids = rows.filter(row => target === 'removed' ? inTrash && row.state === 'trash'
-          : target !== row.state).map(row => row.id)
-        if (!ids.length) return
-        await setCoverState(ownerId, ids, target)
+        if (target === 'favorite' || target === 'unfavorite') {
+          const favorite = target === 'favorite'
+          const ids = rows.filter(row => row.state === 'selected' && Boolean(row.favorite) !== favorite).map(row => row.id)
+          if (!ids.length) return
+          await setCoverFavorite(ownerId, ids, favorite)
+        } else {
+          const ids = rows.filter(row => target === 'removed' ? inTrash && row.state === 'trash'
+            : target !== row.state).map(row => row.id)
+          if (!ids.length) return
+          await setCoverState(ownerId, ids, target)
+        }
         saved = true
         setMarked(new Set())
       } else await syncCovers(ownerId,true)
       await refresh()
       const message = target === 'removed' ? 'Eliminadas del generador' : target === 'trash' ? 'Enviadas a la papelera'
+        : target === 'favorite' || target === 'unfavorite' ? 'Favoritas actualizadas'
         : target === 'available' && inTrash ? 'Restauradas' : target ? 'Selección guardada' : 'Galería actualizada'
       setNotice(message + '.')
     } catch (reason) {
@@ -216,18 +229,19 @@ function Gallery({ ownerId, covers, loading, error, refresh, busy, onUseCovers }
 
   return <main className="studio-inner covers">
     <div className="cover-links">
-      <a href="#generador" onClick={onUseCovers}><ArrowLeft size={17} />{onUseCovers ? 'Usar en el generador' : 'Volver al generador'}</a>
+      <a href={returnDesigner?'#disenador':'#generador'} onClick={onUseCovers}><ArrowLeft size={17} />{returnDesigner ? 'Volver al diseñador' : onUseCovers ? 'Usar en el generador' : 'Volver al generador'}</a>
       <button type="button" onClick={() => { retry(); void update() }} disabled={paused || !online}>
         <RefreshCw size={16} className={paused ? 'motion-safe:animate-spin' : ''} />Actualizar
       </button>
     </div>
     <div className="studio-heading">
       <h1>Portadas de afterlive</h1>
-      <p>{lists.selected.length
-        ? 'El generador usará solo tus portadas elegidas. Si quitas la última, volverá a usar todas las disponibles.'
-        : <>El generador usa todas las portadas disponibles. Marca tus favoritas y pulsa <strong>Añadir a mi selección</strong> para usar solo esas.</>}
-      </p>
-      <p>Los cambios solo afectan a tu generador. AfterliveHub conserva sus originales.</p>
+      {onChooseCover && !inTrash && <p><strong>Usar portada</strong> abre una foto sin cambiar tu selección.</p>}
+      {filter === 'all' && <p>Marca varias y pulsa <strong>Añadir a mi selección</strong>. En Elegidas puedes guardar favoritas.</p>}
+      {filter === 'selected' && <p>Marca portadas y pulsa <strong>Añadir a favoritas</strong>. Si salen de Elegidas, pierden la estrella.</p>}
+      {filter === 'favorite' && <p>Quitar la estrella conserva la portada en Elegidas. Sacarla de tu selección o enviarla a la papelera borra la estrella.</p>}
+      {inTrash && <p>Puedes restaurar estas portadas o eliminarlas definitivamente del generador.</p>}
+      <p>Los originales de AfterliveHub se conservan.</p>
     </div>
     {!online && <p className="cover-offline" role="status"><WifiOff size={17} />Sin conexión. Puedes ver portadas guardadas o volver al generador. Para guardar cambios, vuelve a conectarte.</p>}
     {busy && <p role="status">Podrás guardar los cambios cuando termine la generación.</p>}
@@ -264,6 +278,7 @@ function Gallery({ ownerId, covers, loading, error, refresh, busy, onUseCovers }
       {loading ? <><LoaderCircle size={25} className="motion-safe:animate-spin" />Cargando portadas…</>
         : inTrash ? 'La papelera está vacía.' : filter === 'selected'
           ? 'Aún no hay elegidas. Marca portadas en Todas para crear tu selección.'
+          : filter === 'favorite' ? 'Aún no hay favoritas. En Elegidas, marca las que prefieras y pulsa Añadir a favoritas.'
           : 'No hay portadas disponibles.'}
     </div> : <>
       <div className="cover-pager">
@@ -283,16 +298,27 @@ function Gallery({ ownerId, covers, loading, error, refresh, busy, onUseCovers }
         <button type="button" onClick={retry}>Reintentar</button>
       </div>}
       <div className="cover-grid" ref={grid}>
-        {visible.map(row => <button className="cover-card" key={row.id} data-position={row.position}
-          type="button" aria-label={'Marcar portada #' + row.position} aria-pressed={marked.has(row.id)}
-          aria-describedby={row.state === 'selected' ? 'chosen-' + row.id : undefined}
-          disabled={saving} onClick={() => toggle([row], !marked.has(row.id))}>
-          <CoverPhoto file={files.get(row.id)} failed={failed.has(row.id)} />
-          <span className="cover-check" aria-hidden="true">{marked.has(row.id) && <Check size={16} strokeWidth={3} />}</span>
-          <span className="cover-caption">#{row.position}
-            {row.state === 'selected' && <span id={'chosen-' + row.id}><Star size={13} fill="currentColor" />Elegida</span>}
-          </span>
-        </button>)}
+        {visible.map(row => <div className="cover-cell" key={row.id}>
+          <button className="cover-card" data-position={row.position}
+            type="button" aria-label={'Marcar portada #' + row.position} aria-pressed={marked.has(row.id)}
+            aria-describedby={row.state === 'selected' ? 'chosen-' + row.id : undefined}
+            disabled={saving} onClick={() => toggle([row], !marked.has(row.id))}>
+            <CoverPhoto file={files.get(row.id)} failed={failed.has(row.id)} />
+            <span className="cover-check" aria-hidden="true">{marked.has(row.id) && <Check size={16} strokeWidth={3} />}</span>
+            {row.state === 'selected' && row.favorite && <span className="cover-star" aria-hidden="true">
+              <Star size={17} fill="currentColor" />
+            </span>}
+            <span className="cover-caption">#{row.position}
+              {row.state === 'selected' && <span id={'chosen-' + row.id}>
+                <Bookmark size={13} fill="currentColor" />Elegida{row.favorite && <span className="sr-only"> y favorita</span>}
+              </span>}
+            </span>
+          </button>
+          {onChooseCover && !inTrash && <button type="button" className="cover-use" disabled={paused || busy}
+            aria-label={'Usar portada #' + row.position} onClick={() => onChooseCover(row)}>
+            Usar portada <ArrowUpRight size={16} />
+          </button>}
+        </div>)}
       </div>
       {count > 0 && <section className="cover-actions" aria-label="Acciones para portadas marcadas">
         <div className="cover-marked">
@@ -311,10 +337,16 @@ function Gallery({ ownerId, covers, loading, error, refresh, busy, onUseCovers }
           </> : <>
             {markedRows.some(row => row.state === 'available') &&
               <button type="button" className="cover-save" disabled={locked} onClick={() => void update('selected', markedRows)}>
-                <Star size={16} />Añadir a mi selección</button>}
+                <BookmarkPlus size={16} />Añadir a mi selección</button>}
+            {onlySelected && markedRows.some(row => !row.favorite) &&
+              <button type="button" className="cover-save" disabled={locked} onClick={() => void update('favorite', markedRows)}>
+                <Star size={16} />Añadir a favoritas</button>}
+            {onlySelected && markedRows.some(row => row.favorite) &&
+              <button type="button" disabled={locked} onClick={() => void update('unfavorite', markedRows)}>
+                <StarOff size={16} />Quitar de favoritas</button>}
             {markedRows.some(row => row.state === 'selected') &&
               <button type="button" disabled={locked} onClick={() => void update('available', markedRows)}>
-                <StarOff size={16} />Sacar de mi selección</button>}
+                <BookmarkMinus size={16} />Sacar de mi selección</button>}
             <button type="button" disabled={locked} className="cover-danger"
               onClick={() => setQuestion({ target: 'trash', rows: markedRows })}>
               <Trash2 size={16} />Enviar a papelera</button>

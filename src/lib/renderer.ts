@@ -210,33 +210,37 @@ function grain(ctx: Context, tile: Context, seed: number) {
   ctx.restore()
 }
 
-export function renderer(height: Height, level: Level, masks: Masks, reference?: Style) {
+export function renderer(height: Height, level: Level, masks?: Masks, reference?: Style) {
   const base = context(1080, height), out = context(1080, height), best = context(1080, height)
   const tile = context(191), local = context(60), thumb = context(9, 8)
   const checks = [250, 200].map(w => context(w, Math.round(height * w / 1080)))
-  const check = (target: Context) => {
+  const check = (target: Context, url?:string) => {
     const code = decode(out.canvas, target)
-    const expected = masks.payload
+    if (url) return code?.data===url
+    const expected = masks?.payload
     return !!code && !!expected && code.binaryData.length === expected.length &&
       expected.every((value, i) => code.binaryData[i] === value)
   }
 
-  function render(img: Background, style: Style, seed: number) {
+  function render(img: Background, style: Style, seed: number, design?:{canvas:OffscreenCanvas;url:string}) {
     const p = parameters(seed, level)
     backdrop(base, img, p, style, height, reference)
     for (let retry = 0; ; retry++) {
       const { side, x, y, angle, opacity } = placement(p, level, height, retry)
       out.drawImage(base.canvas, 0, 0)
       const { light, white } = patch(base.canvas, out, local, x, y, side, retry)
-      const blend = blendFor(level, light)
+      // Mantener la paleta, el centro y la zona silenciosa del diseño al componer.
+      const blend = design ? 'normal' : blendFor(level, light)
       out.save()
       out.translate(x, y)
       const rotation = angle * (1 - retry / SCAN_RETRIES)
       out.rotate(rotation)
       out.globalCompositeOperation = blend === 'normal' ? 'source-over' : blend
       out.globalAlpha = opacity
-      out.drawImage(white ? masks.white : masks.black, -side / 2, -side / 2, side, side)
-      if (level === 'Agresivo') {
+      const qr = design?.canvas ?? (white ? masks?.white : masks?.black)
+      if (!qr) throw new Error('Falta la imagen del QR.')
+      out.drawImage(qr, -side / 2, -side / 2, side, side)
+      if (!design && level === 'Agresivo') {
         const gradient = out.createLinearGradient(-side / 2, -side / 2, side / 2, side / 2)
         gradient.addColorStop(0, style.color)
         gradient.addColorStop(.6, 'transparent')
@@ -248,7 +252,7 @@ export function renderer(height: Height, level: Level, masks: Masks, reference?:
       }
       out.restore()
       grain(out, tile, p.grainSeed)
-      const scan250 = check(checks[0]), scan200 = check(checks[1])
+      const scan250 = check(checks[0],design?.url), scan200 = check(checks[1],design?.url)
       if (scan250 || scan200 || retry === SCAN_RETRIES) {
         return {
           seed, scan250, scan200, scan_ok: scan250 || scan200, scanRetries: retry,

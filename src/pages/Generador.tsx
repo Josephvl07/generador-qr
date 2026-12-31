@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState, type ReactElement } from 'react'
 import { Check, Clapperboard, CloudCheck, CloudOff, ImagePlus, Images, LoaderCircle, LogOut, ScanQrCode, Settings, ShieldCheck, X } from 'lucide-react'
 import Biblioteca from './Biblioteca'
 import Portadas from './Portadas'
+import Designer from './Designer'
+import { Palette, QrCode, Square, Star } from 'lucide-react'
+import { StylePreferencesPanel } from '../components/StylePanels'
 import { coverFiles, coverIndex, syncCovers, eligible, type Cover } from '../lib/covers'
 import { Ajustes, useExpressSettings } from './Ajustes'
 import { AutomaticGenerator, AUTOMATIC_COUNT } from '../components/AutomaticGenerator'
@@ -15,11 +18,12 @@ import { prepareQr, verifyScan } from '../lib/qr'
 import { BatchControls } from '../components/BatchControls'
 import { BatchGallery } from '../components/BatchGallery'
 import { useBatch } from '../lib/useBatch'
-import type { BatchSettings, Collection } from '../types/batch'
+import type { BatchSettings, Collection, DesignerJob } from '../types/batch'
 import './generador.css'
 import './lotes.css'
 import './express.css'
 import './automatic.css'
+import './versions.css'
 
 type Background = { file: File; image: HTMLImageElement; id: string; savedCategory?: string }
 type Qr = { file: File; canvas?: HTMLCanvasElement }
@@ -54,6 +58,12 @@ export default function Generador({ email, ownerId, themeToggle }: {
   const library = route === '#biblioteca'
   const preferences = route === '#ajustes'
   const gallery = route === '#portadas'
+  const designer = route === '#disenador'
+  const [designerLoaded,setDesignerLoaded] = useState(designer)
+  const [returnDesigner,setReturnDesigner] = useState(false)
+  const [designed,setDesigned] = useState(false)
+  const [individual,setIndividual] = useState<Pick<Cover,'id'|'position'>>()
+  const [onlyFavorites,setOnlyFavorites] = useState(false)
   const collectionKey = 'generador-qr:fondos:' + ownerId
   const [collection,setCollection] = useState<Collection>(() => {
     try {
@@ -68,7 +78,9 @@ export default function Generador({ email, ownerId, themeToggle }: {
   }
   const [covers,setCovers] = useState<Cover[]>([])
   const [sample,setSample] = useState<File>()
-  const candidates = eligible(covers)
+  const favorites = covers.filter(row=>row.state==='selected' && row.favorite)
+  const candidates = individual ? covers.filter(row=>row.id===individual.id && (row.state==='selected' || row.state==='available'))
+    : onlyFavorites ? favorites : eligible(covers)
   const sampleId = collection==='afterlive' && !gallery && !library && !preferences ? candidates[0]?.id : undefined
   useEffect(()=>{
     let closed = false
@@ -125,12 +137,14 @@ export default function Generador({ email, ownerId, themeToggle }: {
   const [savedRevision, setSavedRevision] = useState(0)
   useEffect(() => {
     const navigate = () => {
+      if (location.hash==='#disenador') setDesignerLoaded(true)
+      if (location.hash==='#portadas') setReturnDesigner(route==='#disenador')
       setRoute(location.hash)
       if (location.hash !== '#resultados') window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
-  }, [])
+  }, [route])
   useEffect(() => {
     const timer = setTimeout(() => setRevision(uploads.revision), 850)
     return () => clearTimeout(timer)
@@ -152,12 +166,35 @@ export default function Generador({ email, ownerId, themeToggle }: {
   const locked = generating || batch.running
   const busy = locked || loadingBg || loadingQr || loadingRef
   const manualReady = backgrounds.length >= 2 && !!qr && !!selected
-  function startAutomatic(file: File) {
+  function startAutomatic(file: File, design?:DesignerJob) {
     if (!batch.ready || batch.running) return
-    setAutoStarted(true)
+    setAutoStarted(!designer)
+    setDesigned(designer)
     batch.start({ level: autoLevel, height: autoHeight, count: AUTOMATIC_COUNT,
-      qr: file, reference, backgrounds: [], express: {...expressSettings.values,collection} })
+      qr: file, design, reference:designer ? undefined : reference, backgrounds: [],
+      express: {...expressSettings.values,collection,coverId:individual?.id,onlyFavorites} })
   }
+
+  function chooseIndividual(row:Cover) {
+    if (busy) return
+    chooseCollection('afterlive')
+    setIndividual({id:row.id,position:row.position})
+    setOnlyFavorites(false)
+    setMode('auto')
+    location.hash = returnDesigner ? '#disenador' : '#generador'
+  }
+
+  const coverOptions = collection==='afterlive' && <div className="cover-modes" role="group" aria-label="Portadas para el lote">
+    <button type="button" aria-pressed={!individual && !onlyFavorites} disabled={busy}
+      onClick={()=>{setIndividual(undefined);setOnlyFavorites(false)}}>
+      <Images size={16}/>{covers.some(row=>row.state==='selected')?'Elegidas':'Todas'}
+    </button>
+    {(favorites.length>0 || onlyFavorites) && <button type="button" aria-pressed={onlyFavorites} disabled={busy}
+      onClick={()=>{setIndividual(undefined);setOnlyFavorites(true)}}><Star size={16}/>Solo favoritas</button>}
+    <button type="button" aria-pressed={!!individual} disabled={busy} onClick={()=>{location.hash='#portadas'}}>
+      <Square size={15}/>{individual ? 'Cambiar portada' : 'Portada individual'}
+    </button>
+  </div>
 
   async function exit() {
     setLeaving(true)
@@ -284,15 +321,51 @@ export default function Generador({ email, ownerId, themeToggle }: {
         </div>
       </div>
       {library && <Biblioteca ownerId={ownerId} revision={revision} onDeleted={batch.remove} />}
-      {preferences && <Ajustes {...expressSettings} />}
+      {preferences && <Ajustes {...expressSettings}><StylePreferencesPanel owner={ownerId}/></Ajustes>}
       {gallery && <Portadas ownerId={ownerId} covers={covers} loading={reading} error={coverError} refresh={refresh} busy={busy}
+        onChooseCover={chooseIndividual} returnDesigner={returnDesigner}
         onUseCovers={busy || (automatic && collection === 'afterlive') ? undefined : () => {
           chooseCollection('afterlive')
           setMode('auto')
         }} />}
       <main className="studio-inner" hidden={library || preferences || gallery}>
+        <div role="group" aria-label="Versión del generador" className="version-tabs">
+          <a href="#generador" aria-current={!designer?'page':undefined} onClick={()=>{if (!busy) setMode('auto')}}>
+            <QrCode size={18}/>Original</a>
+          <a href="#disenador" aria-current={designer?'page':undefined}><Palette size={18}/>Diseñador QR</a>
+        </div>
+        {designerLoaded && <div hidden={!designer}>
+          <Designer ownerId={ownerId} busy={busy || !batch.ready} start={startAutomatic}>
+            <div className="design-output">
+              <h2>Composición del lote</h2>
+              <div className="design-selectors">
+                <label>Fondos<select aria-label="Fondos del diseñador" disabled={busy} value={collection}
+                  onChange={e=>chooseCollection(e.target.value as Collection)}>
+                  <option value="afterlive">afterlive</option><option value="landscape">Paisajes</option><option value="mixed">Variados</option>
+                </select></label>
+                <label>Camuflaje<select disabled={busy} value={autoLevel} onChange={e=>chooseLevel(e.target.value as Level)}>
+                  {Object.keys(LEVELS).map(level=><option key={level}>{level}</option>)}
+                </select></label>
+                <label>Formato<select disabled={busy} value={autoHeight} onChange={e=>setAutoHeight(Number(e.target.value) as Height)}>
+                  <option value="1080">Cuadrado · 1080 × 1080</option>
+                  <option value="1920">Vertical · 1080 × 1920</option>
+                </select></label>
+              </div>
+              {coverOptions}
+              {collection==='afterlive' && <p>{individual?'Portada #'+individual.position:candidates.length+' portadas'} · <a href="#portadas">Elegir portadas</a></p>}
+              {batch.running && <div className="auto-progress" role="status">
+                {batch.progress.current ? 'Creando imagen '+batch.progress.current+' de '+batch.progress.total : 'Preparando el lote…'}
+                <progress value={batch.progress.current} max={batch.progress.total} aria-label="Progreso de generación" />
+              </div>}
+              {designed && !batch.running && !batch.error && <p role="status">20 imágenes listas en tu Biblioteca.</p>}
+              {batch.error && <p role="alert" className="import-error">{batch.error}</p>}
+            </div>
+          </Designer>
+        </div>}
+        <div hidden={designer}>
         {automatic ? <>
           <AutomaticGenerator level={autoLevel} choose={chooseLevel} height={autoHeight} resize={setAutoHeight}
+            coverOptions={coverOptions} individual={individual?.position} favorites={onlyFavorites}
             collection={collection} chooseCollection={chooseCollection} coverCount={candidates.length} preview={sampleUrl}
             selected={covers.some(row=>row.state==='selected')} reading={reading}
             qr={qr?.file} loading={loadingQr} busy={busy} addQr={addQr} batch={batch} started={autoStarted}
@@ -390,7 +463,8 @@ export default function Generador({ email, ownerId, themeToggle }: {
                   }} />}
           </div>
         </>}
-        {!single && <BatchGallery batch={batch} ownerId={ownerId} simple={automatic} />}
+        </div>
+        {(!single || designer) && <BatchGallery batch={batch} ownerId={ownerId} simple={automatic || designer} />}
       </main>
     </div>
   )

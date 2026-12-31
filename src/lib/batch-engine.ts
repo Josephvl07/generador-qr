@@ -6,6 +6,7 @@ import { pack } from './catalog'
 import { chooseCandidate, procedural, scoreBackground, type Usage } from './express'
 import { fileId, mergeHistory, summary, usageFrom } from './history'
 import { cleanJpeg, cleanPng } from './clean'
+import { prepareDesigns } from './style-rotation'
 
 async function withBitmap<T>(file: File, use: (image: ImageBitmap) => T) {
   const bitmap = await createImageBitmap(file)
@@ -71,7 +72,9 @@ export async function generate(job: BatchJob, emit: (event: WorkerEvent) => void
     throw new Error('Revisa el nivel, el formato y la cantidad del lote.')
   }
   const total = express ? count : backgrounds.length * count
-  const masks = await withBitmap(job.qr, qrMasks)
+  const nextDesign = job.design && job.assets?.designContext
+    ? await prepareDesigns(job.design,job.assets.designContext) : undefined
+  const masks = nextDesign ? undefined : await withBitmap(job.qr, qrMasks)
   const reference = job.reference ? await withBitmap(job.reference, analyze) : undefined
   const engine = renderer(height, level, masks, reference)
   const preview = context(320, Math.round(320 * height / 1080))
@@ -133,8 +136,9 @@ export async function generate(job: BatchJob, emit: (event: WorkerEvent) => void
       // en los reintentos de diversidad. El renderer protege las zonas oscuras.
       return fixed ? nextSeed(asset.asset_id) : seed
     }
+    const selected = nextDesign?.()
     const choice = selectVariant(hashes, attempt =>
-      engine.render(image, style, attempt ? retrySeed() : seed), engine.keep)
+      engine.render(image, style, attempt ? retrySeed() : seed, selected?.design), engine.keep)
     const params_key = summary(choice.seed,level)
     const now = Date.now()
     const id = crypto.randomUUID()
@@ -146,6 +150,7 @@ export async function generate(job: BatchJob, emit: (event: WorkerEvent) => void
       preview.canvas.convertToBlob({ type:'image/jpeg', quality:.87 }).then(cleanJpeg),
     ])
     const item: LocalVariant = {
+      ...selected?.fields,
       owner_id:job.ownerId, pending_upload:true,
       ...choice, hash:choice.hash.toString(16).padStart(16,'0'),
       id, created_at:new Date(now).toISOString(), batchId, index:hashes.length+1,

@@ -11,6 +11,7 @@ const offline: Plugin = {
     const html = bundle['index.html']
     if (html?.type !== 'asset') throw new Error('Falta el HTML de entrada de Generador QR.')
     this.emitFile({ type:'asset', fileName:'portadas/index.html', source:html.source })
+    this.emitFile({ type:'asset', fileName:'disenador/index.html', source:html.source })
     const assets = ['/', '/marca.svg', ...Object.keys(bundle)
       .filter(path => path.startsWith('assets/')).map(path => '/' + path)]
     const entry = Object.keys(bundle).find(path => path.startsWith('assets/index-') && path.endsWith('.js'))
@@ -38,7 +39,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url)
   if (event.request.method !== 'GET' || url.origin !== location.origin) return
-  const page = ['/', '/index.html', '/portadas', '/portadas/', '/portadas/index.html'].includes(url.pathname)
+  const page = ['/', '/index.html', '/portadas', '/portadas/', '/portadas/index.html',
+    '/disenador','/disenador/','/disenador/index.html'].includes(url.pathname)
   const path = page ? '/' : url.pathname
   if (!paths.includes(path) && !path.startsWith('/assets/')) return
   event.respondWith((async () => {

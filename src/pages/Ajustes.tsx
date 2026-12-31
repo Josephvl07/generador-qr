@@ -44,7 +44,7 @@ export function useExpressSettings(ownerId: string) {
   return { values, change, status }
 }
 
-export function Ajustes({ values, change, status }: ReturnType<typeof useExpressSettings>) {
+export function Ajustes({ values, change, status, children }: ReturnType<typeof useExpressSettings> & {children?:React.ReactNode}) {
   return <main className="studio-inner preferences">
     <div className="studio-heading">
       <h1>Ajustes</h1>
@@ -69,5 +69,6 @@ export function Ajustes({ values, change, status }: ReturnType<typeof useExpress
         <p role="status">{status && <Check size={16} aria-hidden="true" />}{status}</p>
       </div>
     </section>
+    {children}
   </main>
 }

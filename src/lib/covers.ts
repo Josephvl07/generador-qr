@@ -35,7 +35,7 @@ async function readIndex(owner:string):Promise<Cover[]> {
   const client = await clientFor(owner)
   const rows: Cover[] = []
   for (let from=0; ;from+=1000) {
-    const result = await client.from('qr_covers').select('id,position,state').eq('owner_id',owner)
+    const result = await client.from('qr_covers').select('id,position,state,favorite').eq('owner_id',owner)
       .order('position').range(from,from+999)
     check(result.error,result.status)
     if (!result.data?.length) break
@@ -79,18 +79,29 @@ export async function syncCovers(owner:string, force=false) {
 }
 
 export async function setCoverState(owner:string, ids:string[], state:CoverState) {
+  return editCovers(owner,ids,{state})
+}
+
+export async function setCoverFavorite(owner:string, ids:string[], favorite:boolean) {
+  return editCovers(owner,ids,{favorite})
+}
+
+async function editCovers(owner:string, ids:string[], patch:{state?:CoverState; favorite?:boolean}) {
+  const {state,favorite} = patch
   if (!navigator.onLine) throw new CoverError('Conéctate para cambiar las portadas en todos tus dispositivos.')
   const client = await clientFor(owner)
   await active.get(owner)
   for (let start=0; start<ids.length; start+=80) {
     const group = ids.slice(start,start+80)
-    let query = client.from('qr_covers').update({state}).eq('owner_id',owner).in('id',group)
+    let query = client.from('qr_covers').update(patch).eq('owner_id',owner).in('id',group)
+    if (favorite!==undefined) query = query.eq('state','selected')
     if (state==='removed') query = query.eq('state','trash')
     const result = await query.select('id')
     check(result.error,result.status)
     const changed = new Set(result.data?.map(row=>row.id))
     const previous = await cached<Cover[]>(owner,catalog)
-    if (previous) await cacheAsset(owner,catalog,previous.map(row=>changed.has(row.id)?{...row,state}:row))
+    if (previous) await cacheAsset(owner,catalog,previous.map(row=>changed.has(row.id)
+      ? {...row,...patch,favorite:state && state!=='selected' ? false : favorite ?? row.favorite} : row))
     if (state==='removed') await forget(owner,[...changed])
     if (changed.size!==group.length) throw new CoverError('La lista cambió en otro dispositivo. Actualiza las portadas.')
   }
@@ -123,8 +134,17 @@ export async function coverFiles(owner:string, ids:string[]):Promise<Map<string,
   return files
 }
 
-export async function afterlivePhotos(owner:string, usage:Stats[], count:number):Promise<AssetContext['photos']> {
-  const rows = eligible(await coverIndex(owner))
+export async function afterlivePhotos(owner:string, usage:Stats[], count:number, coverId?:string, onlyFavorites=false):Promise<AssetContext['photos']> {
+  const index = await coverIndex(owner)
+  if (coverId) {
+    const row = index.find(row=>row.id===coverId && (row.state==='selected'||row.state==='available'))
+    if (!row) throw new CoverError('La portada individual ya no está disponible. Elige otra.')
+    const file = (await coverFiles(owner,[coverId])).get(coverId)
+    if (!file) throw new CoverError('No se pudo cargar la portada individual. Revisa tu conexión.')
+    return [{file,asset_id:fileKey(row.id),categoria:'afterlive',name:'Portada #'+row.position}]
+  }
+  const rows = eligible(index).filter(row=>!onlyFavorites || row.favorite)
+  if (onlyFavorites && !rows.length) throw new CoverError('Elige al menos una favorita o vuelve a tus portadas elegidas.')
   if (!rows.length) throw new CoverError(navigator.onLine
     ? 'No hay portadas disponibles. Revisa la papelera de afterlive o elige Paisajes.'
     : 'Conéctate una vez para cargar las portadas de afterlive o elige Paisajes.')

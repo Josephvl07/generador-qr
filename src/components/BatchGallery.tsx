@@ -5,6 +5,7 @@ import type { BatchState } from '../lib/useBatch'
 import { localPng } from '../lib/batch-store'
 import { isMobile, savePng } from '../lib/download'
 import { useBlobUrl } from './Preview'
+import { STYLE_LABELS } from '../lib/designer-store'
 
 function distance(item: LocalVariant) {
   return item.min_hamming_distance === null ? 'Primera imagen' : item.min_hamming_distance + ' bits'
@@ -16,7 +17,7 @@ function Tile({ item, simple, open }: { item: LocalVariant; simple: boolean; ope
     <button className="variant-tile" type="button" onClick={open} aria-label={`Abrir variante ${item.index}`}>
       <img src={url} alt="" loading="lazy" width={item.width} height={item.height} />
       <span className="tile-meta">
-        <span className="truncate">{simple ? 'Imagen ' + item.index : item.background_name}</span>
+        <span className="truncate">{item.qr_style ? STYLE_LABELS[item.qr_style] : simple ? 'Imagen ' + item.index : item.background_name}</span>
         <span className={item.scan_ok ? 'scan-pass' : 'scan-fail'}>{item.scan_ok ? '✓ Legible' : simple ? 'Revisar QR' : '✗ Falló'}</span>
       </span>
       {!simple && <span className="tile-badges">

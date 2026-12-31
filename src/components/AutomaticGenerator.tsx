@@ -17,6 +17,9 @@ const examples: Record<Level, { caption: string; detail: string }> = {
 }
 
 type Props = {
+  coverOptions:ReactNode
+  individual?:number
+  favorites:boolean
   collection: Collection
   chooseCollection: (value: Collection) => void
   coverCount: number
@@ -42,7 +45,7 @@ type Props = {
 }
 
 export function AutomaticGenerator({ level, choose, height, resize, qr, loading, busy, addQr,
-  collection, chooseCollection, coverCount, selected, reading, preview,
+  collection, chooseCollection, coverCount, selected, reading, preview, coverOptions, individual, favorites,
   removeQr, repeat, manual, single, batch, started, hasReference, children }: Props) {
   const url = useBlobUrl(qr)
   const { running, ready, progress } = batch
@@ -61,13 +64,14 @@ export function AutomaticGenerator({ level, choose, height, resize, qr, loading,
           </div>
           <div className="collection-note">
             {collection==='afterlive' ? <>
-              <span>{reading && !coverCount ? 'Cargando portadas…'
-                : coverCount + (coverCount===1 ? ' portada' : ' portadas') + (selected ? (coverCount===1 ? ' elegida' : ' elegidas') : ' disponibles')}</span>
+              <span>{reading && !coverCount ? 'Cargando portadas…' : individual ? 'Portada #'+individual
+                : coverCount + (coverCount===1 ? ' portada' : ' portadas') + (favorites ? (coverCount===1?' favorita':' favoritas') : selected ? (coverCount===1 ? ' elegida' : ' elegidas') : ' disponibles')}</span>
               <a href="#portadas"><Images size={16} aria-hidden="true" />Elegir portadas</a>
             </> : collection==='landscape' ? 'Solo paisajes, cielos y atardeceres.' : 'Fotos, fondos guardados y degradados.'}
           </div>
         </div>
       </div>
+      {coverOptions}
       <div className="auto-workspace">
         <fieldset className="camouflage" disabled={busy}>
           <legend><span className="auto-step">1</span> Elige el camuflaje</legend>

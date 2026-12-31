@@ -1,4 +1,4 @@
-import type { Asset, Generation, HistoryRow } from './batch'
+import type { Asset, Generation, HistoryRow, StyleColors, StyleStat } from './batch'
 export type CoverState = 'available' | 'selected' | 'trash' | 'removed'
 type GenerationRow = Generation & { owner_id: string }
 type Owned<T> = T & { owner_id: string }
@@ -8,9 +8,15 @@ export type Database = {
   public: {
     Tables: {
       qr_covers: {
-        Row: { id: string; owner_id: string; position: number; state: CoverState }
+        Row: { id: string; owner_id: string; position: number; state: CoverState; favorite:boolean }
         Insert: { id: string }
-        Update: { state: CoverState }
+        Update: { state?: CoverState; favorite?:boolean }
+        Relationships: []
+      }
+      qr_styles: {
+        Row: Owned<StyleStat & {id:string;params_color:StyleColors}>
+        Insert: never
+        Update: never
         Relationships: []
       }
       asset_history: AssetTable<HistoryRow & { registered?: boolean }>

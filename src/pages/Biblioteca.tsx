@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Download, Images, LoaderCircle, Share2, Trash2, X } from 'lucide-react'
 import { useBlobUrl } from '../components/Preview'
 import { UsageStats } from '../components/UsageStats'
+import { StyleStats } from '../components/StylePanels'
+import { STYLE_LABELS } from '../lib/designer-store'
 import { PublicationQueue } from '../components/PublicationQueue'
 import { categoryName } from '../components/BackgroundLibrary'
 import { cloudImage, deleteImage, listPage, type CloudRow, type LibraryFilter } from '../lib/cloud'
@@ -176,6 +178,7 @@ function Detail({ row, close, removed }: { row: CloudRow; close: () => void; rem
           <dl>
             <div><dt>Fecha</dt><dd>{fullDate.format(new Date(row.created_at))}</dd></div>
             {row.categoria && <div><dt>Categoría</dt><dd>{categoryName(row.categoria)}</dd></div>}
+            {row.qr_style && <div><dt>Estilo QR</dt><dd>{STYLE_LABELS[row.qr_style]}</dd></div>}
             <div><dt>Formato</dt><dd>{row.width} × {row.height} px</dd></div>
             <div><dt>Distancia mínima</dt><dd>{row.min_hamming_distance === null ? 'Primera imagen' : row.min_hamming_distance + ' bits'}</dd></div>
             <div><dt>Semilla</dt><dd>{row.seed}</dd></div>
@@ -305,6 +308,7 @@ export default function Biblioteca({ ownerId, revision, onDeleted }: LibraryProp
       </div>
       <PublicationQueue ownerId={ownerId} revision={revision + deletions} preview={setSelected} />
       <UsageStats ownerId={ownerId} revision={revision} />
+      <StyleStats owner={ownerId} revision={revision + deletions} />
       <div className="library-filters" role="group" aria-label="Filtros de la biblioteca">
         <label>Fecha
           <input type="date" value={filter.date} onChange={e => setFilter({ ...filter, date: e.target.value })} />

@@ -3,12 +3,14 @@ import { localVariants } from './batch-store'
 import { useUploads } from './useUploads'
 import { prepareAssets } from './assets'
 import { CoverError } from './covers'
+import { saveLink } from './designer-store'
 import type { BatchJob, LocalVariant, WorkerEvent } from '../types/batch'
 
 type Inputs = Omit<BatchJob, 'ownerId' | 'seed' | 'batchId'>
 
 export function useBatch(ownerId: string) {
   const worker = useRef<Worker | null>(null)
+  const design = useRef<BatchJob['design']>(undefined)
   const [items, setItems] = useState<LocalVariant[]>([])
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
@@ -47,6 +49,10 @@ export function useBatch(ownerId: string) {
           }).catch(() => fail('No se pudo abrir el almacenamiento local.'))
           break
         case 'progress':
+          if (design.current && data.item.qr_style) {
+            const {name,url}=design.current
+            try { saveLink(ownerId,name,url,[data.item.qr_style]) } catch { /* Sin almacenamiento de preferencias. */ }
+          }
           if (data.item.index === 1) setBatchId(data.item.batchId)
           setItems(previous => [data.item, ...previous])
           setProgress({ current: data.item.index, total: data.total, elapsed: 0 })
@@ -72,6 +78,7 @@ export function useBatch(ownerId: string) {
       seed: crypto.getRandomValues(new Uint32Array(1))[0],
     }
     setError('')
+    design.current = inputs.design
     setProgress({ current: 0, total: inputs.count * (inputs.express ? 1 : inputs.backgrounds.length), elapsed: 0 })
     setRunning(true)
     const process = worker.current

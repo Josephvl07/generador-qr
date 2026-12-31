@@ -1,4 +1,13 @@
 import type { Blend, Level, Height } from '../lib/variants'
+import type { DesignOptions, QrStyle } from '../lib/qr-design'
+
+export type DesignerJob = {url:string; name:string; style:QrStyle; options:DesignOptions; rotate:boolean}
+export type StylePreferences = { favorites:QrStyle[]; excluded:QrStyle[] }
+export type StyleStat = {
+  enlace_asociado:string; estilo:QrStyle; veces_usado:number; ultima_fecha:string
+  legibles:number; vivas:number; readability:'ok'|'risky'
+}
+export type StyleColors = Pick<DesignOptions,'foreground'|'background'|'accent'>
 
 export type Collection = 'afterlive' | 'landscape' | 'mixed'
 export type Asset = { asset_id: string; categoria: string; name: string }
@@ -7,12 +16,17 @@ export type HistoryRow = {
   asset_id: string | null; categoria: string | null; params_key: string | null; batch_id: string | null
 }
 export type AssetContext = {
+  designContext?: { link:string; prefs:StylePreferences; usage:StyleStat[]; resting:QrStyle[] }
   photos: (Asset & { file: File })[]
   manual: Asset[]
   history: HistoryRow[]
 }
 
 export type Generation = {
+  qr_link?: string | null
+  qr_style?: QrStyle | null
+  qr_colors?: StyleColors | null
+  qr_readability?: 'ok' | 'risky' | null
   id: string
   created_at: string
   background_name: string
@@ -36,9 +50,10 @@ export type BatchJob = BatchSettings & {
   ownerId: string
   backgrounds: File[]
   qr: File
+  design?: DesignerJob
   reference?: File
   seed: number
-  express?: { maxConsecutive: number; poolSize: number; collection?: Collection }
+  express?: { maxConsecutive: number; poolSize: number; collection?: Collection; coverId?: string; onlyFavorites?: boolean }
   assets?: AssetContext
 }
 

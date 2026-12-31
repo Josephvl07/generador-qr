@@ -27,7 +27,7 @@ async function covers(page) {
   })
   return images.map((jpeg_base64, i) => ({
     id: '00000000-0000-0000-0000-' + String(i + 1).padStart(12, '0'),
-    position: i + 1, state: 'available', jpeg_base64,
+    position: i + 1, state: 'available', favorite: false, jpeg_base64,
   }))
 }
 
@@ -48,22 +48,31 @@ async function enter(page, withCovers = false, catalogSize = 59) {
     const params = new URL(request.url()).searchParams
     expect(request.headers().authorization).toMatch(/^Bearer /)
     if (request.method()==='PATCH') {
-      const {state} = request.postDataJSON()
+      const patch = request.postDataJSON()
+      const {state, favorite} = patch
       const ids = params.get('id').slice(4,-1).split(',')
       const changed = photos.filter(row => ids.includes(row.id) && row.state!=='removed')
-      if (state==='removed') {
+      expect(params.get('select')).toBe('id')
+      if (favorite!==undefined) {
+        expect(typeof favorite).toBe('boolean')
+        expect(params.get('state')).toBe('eq.selected')
+        expect(changed.every(row=>row.state==='selected')).toBe(true)
+      } else if (state==='removed') {
         expect(params.get('state')).toBe('eq.trash')
         expect(changed.every(row=>row.state==='trash')).toBe(true)
       }
-      for (const row of changed) row.state = state
+      for (const row of changed) {
+        Object.assign(row,patch)
+        if (row.state!=='selected') row.favorite = false
+      }
       return route.fulfill({json:changed.map(({id})=>({id}))})
     }
     expect(request.method()).toBe('GET')
-    expect(params.get('select')).toBe('id,position,state')
+    expect(params.get('select')).toBe('id,position,state,favorite')
     traffic.catalog++
     const offset = Number(params.get('offset') ?? 0)
     const limit = Number(params.get('limit') ?? 1000)
-    const rows = photos.slice(offset, offset + limit).map(({ id, position, state }) => ({ id, position, state }))
+    const rows = photos.slice(offset, offset + limit).map(({ id, position, state, favorite }) => ({ id, position, state, favorite }))
     return route.fulfill({ json: rows })
   })
   await page.route('**/functions/v1/qr-covers*', async route => {
@@ -106,7 +115,7 @@ test('galería privada en móvil, selección entre páginas, restaurar y retirar
   for (const width of [1280,390,320]) {
     await page.setViewportSize({width,height:844})
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width)
-    if (process.env.QR_PREVIEW) await page.screenshot({path:'.tmp/automatic-gallery-'+width+'.png'})
+    if (process.env.QR_PREVIEW) await page.screenshot({path:test.info().outputPath('automatic-gallery-'+width+'.png')})
   }
   await click('Página siguiente')
   await mark(25)
@@ -117,17 +126,23 @@ test('galería privada en móvil, selección entre páginas, restaurar y retirar
   await click('Elegidas')
   await expect(page.locator('.cover-card')).toHaveCount(3)
   await mark(25)
+  await click('Añadir a favoritas')
+  await expect(button(page,'Favoritas')).toContainText('1')
+  await mark(25)
   await click('Enviar a papelera')
   await click('Cancelar')
   expect(photos[24].state).toBe('selected')
   await click('Enviar a papelera')
   await click('Confirmar envío')
   await expect(button(page,'Papelera')).toContainText('1')
+  await expect(button(page,'Favoritas')).toContainText('0')
   await click('Papelera')
+  await expect(button(page,'Usar portada #25')).toHaveCount(0)
   await mark(25)
   await click('Restaurar')
   await expect(button(page,'Papelera')).toContainText('0')
   expect(photos[24].state).toBe('available')
+  expect(photos[24].favorite).toBe(false)
   await click('Todas')
   await jump(25)
   await mark(25)
@@ -164,6 +179,77 @@ async function results(page, total) {
   expect(rows).toHaveLength(total)
   return rows
 }
+
+test('favoritas persistentes, filtro y lote con una portada individual sin cambiar las elegidas', async ({ page }) => {
+  test.setTimeout(85_000)
+  const { photos, traffic } = await enter(page, true)
+  const click = name => button(page, name).click()
+  const mark = number => click('Marcar portada #' + number)
+  const selected = () => photos.filter(row => row.state === 'selected').map(row => row.position)
+  const favorites = () => photos.filter(row => row.favorite).map(row => row.position)
+  const nav = page.getByRole('navigation', { name: 'Principal' })
+  await nav.getByRole('link', { name: 'afterlive', exact: true }).click()
+  await mark(1)
+  await expect(button(page, 'Añadir a favoritas')).toHaveCount(0)
+  await mark(2)
+  await mark(3)
+  await mark(4)
+  await click('Añadir a mi selección')
+  await expect(button(page, 'Elegidas')).toContainText('4')
+  await click('Elegidas')
+  await click('Marcar página')
+  await click('Añadir a favoritas')
+  await expect(button(page, 'Favoritas')).toContainText('4')
+  await page.reload()
+  await expect(button(page, 'Favoritas')).toContainText('4')
+  await click('Favoritas')
+  await expect(page.locator('.cover-card .cover-star')).toHaveCount(4)
+  await expect(button(page, 'Usar portada #2')).toBeVisible()
+  await mark(2)
+  await click('Quitar de favoritas')
+  await expect(button(page, 'Favoritas')).toContainText('3')
+  await expect(button(page, 'Marcar portada #2')).toHaveCount(0)
+  await mark(4)
+  await click('Sacar de mi selección')
+  await expect(button(page, 'Favoritas')).toContainText('2')
+  expect(photos[3].state).toBe('available')
+  await click('Elegidas')
+  await expect(button(page, 'Marcar portada #2')).toBeVisible()
+  await expect(page.locator('.cover-card')).toHaveCount(3)
+  expect(selected()).toEqual([1, 2, 3])
+  expect(favorites()).toEqual([1, 3])
+
+  await nav.getByRole('link', { name: 'Generador', exact: true }).click()
+  await click('Solo favoritas')
+  await expect(button(page, 'Solo favoritas')).toHaveAttribute('aria-pressed', 'true')
+  await nav.getByRole('link', { name: 'afterlive', exact: true }).click()
+  await expect(button(page, 'Favoritas')).toContainText('2')
+  await nav.getByRole('link', { name: 'Generador', exact: true }).click()
+  await expect(button(page, 'Solo favoritas')).toHaveAttribute('aria-pressed', 'true')
+  const assets = await page.evaluate(async () => {
+    const { getSession } = await import('/src/lib/auth.ts')
+    const { prepareAssets } = await import('/src/lib/assets.ts')
+    const { photos } = await prepareAssets({
+      ownerId: (await getSession()).user.id, backgrounds: [], count: 20,
+      express: { collection: 'afterlive', onlyFavorites: true, maxConsecutive: 1, poolSize: 5 },
+    })
+    return photos.map(row => row.asset_id)
+  })
+  expect(new Set(assets)).toEqual(new Set([photos[0], photos[2]].map(row => 'afterlive-' + row.id)))
+  await click('Portada individual')
+  await expect(button(page, 'Todas')).toHaveAttribute('aria-pressed', 'true')
+  await click('Página siguiente')
+  await click('Usar portada #25')
+  await expect(page).toHaveURL(/#generador$/)
+  await expect(page.getByText('Portada #25', { exact: true })).toBeVisible()
+  await upload(page)
+  const items = await results(page, 20)
+  expect(items.every(row => row.asset_id === 'afterlive-' + photos[24].id)).toBe(true)
+  expect(photos[24].state).toBe('available')
+  expect(selected()).toEqual([1, 2, 3])
+  expect(favorites()).toEqual([1, 3])
+  expect(traffic.external).toEqual([])
+})
 
 test('afterlive por defecto, un QR para 60 imágenes, rotación de 59 portadas y caché sin red', async ({ page, context }) => {
   test.setTimeout(185_000)

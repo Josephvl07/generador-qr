@@ -30,7 +30,7 @@ test('los tres niveles y la carga de un QR son las opciones principales en móvi
     expect(new Set(tops).size).toBe(1)
     await expect(page.getByRole('button',{name:'Subir QR y generar 20 imágenes'})).toBeInViewport()
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width)
-    if (process.env.QR_PREVIEW) await page.screenshot({path:'.tmp/automatic-' + width + '.png', fullPage:true})
+    if (process.env.QR_PREVIEW) await page.screenshot({path:test.info().outputPath('automatic-' + width + '.png'), fullPage:true})
   }
   await page.getByRole('button',{name:'Agresivo',exact:true}).click()
   await page.reload()
@@ -43,7 +43,7 @@ test('los tres niveles y la carga de un QR son las opciones principales en móvi
   await expect(page.getByRole('button',{name:'Vertical'})).toBeVisible()
   await page.getByRole('button',{name:'Activar modo oscuro'}).click()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
-  if (process.env.QR_PREVIEW) await page.screenshot({path:'.tmp/automatic-dark.png', fullPage:true, animations:'disabled'})
+  if (process.env.QR_PREVIEW) await page.screenshot({path:test.info().outputPath('automatic-dark.png'), fullPage:true, animations:'disabled'})
 })
 
 test('un QR genera una tanda automática, permite cambiar de camuflaje y repetir mientras hay subidas pendientes', async ({ page }) => {
@@ -64,7 +64,7 @@ test('un QR genera una tanda automática, permite cambiar de camuflaje y repetir
   const initial = await localBatches(page)
   expect(initial.length).toBe(20)
   expect(initial.every(row=>row.level==='Agresivo' && row.width===1080 && row.height===1080)).toBe(true)
-  if (process.env.QR_PREVIEW) await page.screenshot({path:'.tmp/automatic-results.png'})
+  if (process.env.QR_PREVIEW) await page.screenshot({path:test.info().outputPath('automatic-results.png')})
   await page.getByRole('link',{name:'Ver imágenes'}).click()
   await page.getByRole('button',{name:'Abrir variante 20',exact:true}).click()
   await expect(page.getByRole('link',{name:'Descargar PNG'})).toBeInViewport()

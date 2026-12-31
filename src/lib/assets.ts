@@ -4,6 +4,7 @@ import { clientFor, check } from './cloud'
 import { fileId, mergeHistory, usageFrom, type Stats } from './history'
 import { cleanJpeg } from './clean'
 import { afterlivePhotos } from './covers'
+import { designContext } from './designer-store'
 
 export const categories: Record<string,string> = {
   paisajes: 'Paisajes naturales', texturas: 'Texturas', urbano: 'Noches urbanas',
@@ -128,7 +129,7 @@ export async function prepareAssets(job: BatchJob): Promise<AssetContext> {
   }))
   const photos: AssetContext['photos'] = []
   if (collection === 'afterlive') {
-    photos.push(...await afterlivePhotos(owner,usage,job.count))
+    photos.push(...await afterlivePhotos(owner,usage,job.count,job.express?.coverId,job.express?.onlyFavorites))
   } else if (job.express && collection !== 'landscape') {
     // Limitar descargas y memoria en móviles. Rotar primero los fondos menos recientes.
     const dates = new Map(usage.map(u=>[u.asset_id,Date.parse(u.ultima_fecha)]))
@@ -139,5 +140,6 @@ export async function prepareAssets(job: BatchJob): Promise<AssetContext> {
       for (const item of loaded) if (item.status==='fulfilled') photos.push(item.value)
     }
   }
-  return {photos,manual,history}
+  const design = job.design ? await designContext(owner,job.design.url,job.express?.maxConsecutive) : undefined
+  return {photos,manual,history,designContext:design}
 }
