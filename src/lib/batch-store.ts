@@ -71,6 +71,10 @@ export function cached<T>(ownerId:string, key:string) {
   return read<T | undefined>(ownerId,'assets',store=>store.get(key))
 }
 
+export function cachedAssetKeys(ownerId:string, prefix:string) {
+  return read<IDBValidKey[]>(ownerId,'assets',store=>store.getAllKeys(IDBKeyRange.bound(prefix,prefix+'\uffff')))
+}
+
 export async function cacheAsset(ownerId:string, key:string, value:unknown) {
   const db = await openLibrary(ownerId)
   try {

@@ -1,5 +1,6 @@
 import type { Blend, Level, Height } from '../lib/variants'
 
+export type Collection = 'afterlive' | 'landscape' | 'mixed'
 export type Asset = { asset_id: string; categoria: string; name: string }
 export type HistoryRow = {
   id: string; filename: string; created_at: string
@@ -37,7 +38,7 @@ export type BatchJob = BatchSettings & {
   qr: File
   reference?: File
   seed: number
-  express?: { maxConsecutive: number; poolSize: number }
+  express?: { maxConsecutive: number; poolSize: number; collection?: Collection }
   assets?: AssetContext
 }
 

@@ -65,6 +65,7 @@ test('sesión de diez PNG limpios, recuperación tras recargar, consumo y nueva 
   await expect(counts).toContainText('0 variantes disponibles en cola, 10 consumidas hoy')
   await page.getByRole('link',{name:'Generador',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Genera 20 imágenes con tu QR'})).toBeVisible()
+  await page.getByRole('button',{name:'Variados',exact:true}).click()
   await page.getByLabel('Archivo QR',{exact:true}).setInputFiles('tests/fixtures/qr.png')
   await expect(page.locator('.variant-tile')).toHaveCount(20,{timeout:40_000})
   await page.getByRole('link',{name:'Biblioteca'}).click()

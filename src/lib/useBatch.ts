@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { localVariants } from './batch-store'
 import { useUploads } from './useUploads'
 import { prepareAssets } from './assets'
+import { CoverError } from './covers'
 import type { BatchJob, LocalVariant, WorkerEvent } from '../types/batch'
 
 type Inputs = Omit<BatchJob, 'ownerId' | 'seed' | 'batchId'>
@@ -76,10 +77,10 @@ export function useBatch(ownerId: string) {
     const process = worker.current
     prepareAssets(job).then(assets => {
       if (worker.current === process) process.postMessage({ ...job, assets })
-    }).catch(() => {
+    }).catch(error => {
       if (worker.current !== process) return
       setRunning(false)
-      setError('No se pudo consultar el historial de fondos. Revisa la conexión y la configuración de Supabase.')
+      setError(error instanceof CoverError ? error.message : 'No se pudo consultar el historial de fondos. Revisa la conexión y la configuración de Supabase.')
     })
   }
   function remove(id: string) {

@@ -3,7 +3,21 @@
   .auto-heading { margin-bottom: 2rem; }
   .auto-heading h1 { font-size: clamp(2rem, 3.4vw, 2.625rem); }
   .auto-heading h1 span { white-space: nowrap; }
-  .auto-heading p { margin-top: .7rem; color: var(--quiet); letter-spacing: -.01em; }
+  .collection-bar, .collection-choices, .collection-note, .collection-choices button, .collection-note a {
+    display: flex; align-items: center;
+  }
+  .collection-bar { margin-top: 1.3rem; gap: .75rem 1.35rem; flex-wrap: wrap; }
+  .collection-choices { border-radius: .88rem; border: 1px solid var(--line); padding: .24rem; gap: .16rem; }
+  .collection-choices button, .collection-note a {
+    justify-content: center; font-size: .92rem; gap: .42rem; font-weight: 650; letter-spacing: -.015em;
+  }
+  .collection-choices button { padding: .6rem 1rem; border-radius: .68rem; color: var(--quiet); }
+  .collection-choices button:hover, .collection-note a { color: var(--tint); }
+  .collection-note a { min-height: 2rem; }
+  .collection-note a:hover { text-decoration: underline; }
+  .collection-choices button[aria-pressed=true] { background: var(--color-accent); color: var(--on-accent,#fff); }
+  .collection-choices button:disabled { cursor: wait; }
+  .collection-note { gap: 1rem; font-size: .89rem; color: var(--quiet); }
   .auto-workspace, .auto-formats {
     display: grid;
     grid-template-columns: 1.23fr 1fr;
@@ -157,7 +171,14 @@
     .automatic { margin-block: 1.4rem 1.5rem; }
     .auto-heading { margin-bottom: 1.4rem; }
     .auto-heading h1 { font-size: clamp(1.55rem, 7.1vw, 2rem); }
-    .auto-heading p { margin-top: .45rem; font-size: .93rem; line-height: 1.42; }
+    .collection-bar { margin-top: 1rem; gap: .25rem; }
+    .collection-choices,.collection-note { width: 100%; }
+    .collection-choices button { padding: .62rem .1rem; flex: 1; gap: .28rem; font-size: clamp(.78rem,3.6vw,.92rem); }
+    .collection-note { justify-content: space-between; gap: .25rem; min-height: 2rem; }
+    .collection-note,.collection-note a { font-size: clamp(.75rem,3.45vw,.87rem); }
+    .collection-choices svg { width: 1rem; }
+    .collection-note a { gap: .25rem; }
+    .auto-heading { margin-bottom: 1.05rem; }
     .auto-workspace, .auto-formats { grid-template-columns: minmax(0, 1fr); gap: 1.3rem; }
     .auto-formats { padding: .9rem; }
     .auto-label, .camouflage legend { margin-bottom: .7rem; }

@@ -23,7 +23,14 @@ En **Más opciones** puedes elegir el formato vertical o añadir una referencia 
 
 ### Selección de fondos
 
-Para cada imagen, el motor compara [36 fotografías CC0 en seis categorías](docs/fondos.md), tus fotos guardadas y una nueva acuarela o degradado con grano generado en Canvas. Evalúa la luz en el área del QR, la proporción de superficie lisa y el detalle fino, incluido el margen. Favorece luminancias de 120 a 200 y reduce la prioridad de los fondos usados recientemente. Para limitar memoria y tráfico en móvil, incluye hasta 36 fondos privados por lote, empezando por los menos recientes.
+**afterlive** es la opción inicial. En **Elegir portadas** puedes recorrer la galería privada de 24 en 24 o ir directamente al número de una portada. El navegador recuerda la colección que prefieras. **Paisajes** combina solo paisajes y cielos.
+
+- Marca portadas, incluso en páginas distintas, y pulsa **Añadir a mi selección**. Mientras haya elegidas solo se usarán esas. Cuando quites la última de la selección se volverán a usar todas las disponibles.
+- **Enviar a papelera** las aparta del generador. Desde **Papelera** puedes restaurarlas o confirmar **Eliminar definitivamente**. Se conserva el identificador de baja para impedir que se reincorporen. Tus PNG ya generados y los originales de AfterliveHub se conservan.
+- La lista se guarda por cuenta. El generador da prioridad a las portadas menos usadas. Con menos de 20 disponibles crea varias composiciones de cada una hasta completar la tanda. Para conservar más del encuadre de las portadas altas, prueba **Más opciones → Vertical**.
+- Las fotos se descargan a petición y se guardan en el navegador para reutilizarlas. La sincronización consulta las novedades del catálogo público al abrir la colección cuando han pasado seis horas, al recuperar conexión o al pulsar **Actualizar**. Se limita a seis páginas por recorrido y recuerda dónde continuar. Solo usa lecturas públicas del catálogo y de portadas.
+
+En **Variados**, el motor compara [36 fotografías CC0 en seis categorías](docs/fondos.md), tus fotos guardadas y una nueva acuarela o degradado con grano generado en Canvas. Evalúa la luz en el área del QR, la proporción de superficie lisa y el detalle fino, incluido el margen. Favorece luminancias de 120 a 200 y reduce la prioridad de los fondos usados recientemente. Para limitar memoria y tráfico en móvil, incluye hasta 36 fondos privados por lote, empezando por los menos recientes.
 
 - En **Ajustes**, **Tandas consecutivas** indica cuántos lotes seguidos pueden usar una foto antes de que descanse un lote. Por defecto es 1. **Fondos candidatos** indica entre cuántos de los mejor puntuados se realiza el sorteo ponderado. Por defecto son 5. Las preferencias se guardan por cuenta en este navegador.
 - Para incorporar una foto, abre **Usar mis fotos**, selecciona el fondo importado, elige una categoría y pulsa **Añadir a biblioteca**. Se guarda una copia JPEG de hasta 1920 px de lado largo en el bucket privado `backgrounds`. Con **Mis fondos → Usar fondo** podrás recuperarla en otro dispositivo. También participa en la selección automática.
@@ -135,6 +142,8 @@ insert into public.qr_owner (user_id) values ('TU_UUID'::uuid);
 ```
 
 Ejecuta en orden [02-generations.sql](supabase/02-generations.sql), [03-cloud.sql](supabase/03-cloud.sql), [04-express.sql](supabase/04-express.sql) y la [migración de la cola de publicación](supabase/migrations/20261230155952_publication_queue.sql). Aplica solo los scripts pendientes antes de actualizar la web. Usa un proyecto dedicado para evitar reutilizar buckets ajenos. El tercer script añade `owner_id`, crea el bucket privado `images` y establece los índices de paginación.
+
+Para **afterlive**, aplica también la [migración del catálogo](supabase/migrations/20261231023429_private_qr_covers.sql) y despliega la [función privada](supabase/functions/qr-covers/index.ts) desde la raíz con `npx supabase functions deploy qr-covers --project-ref TU_PROYECTO`. Conserva la verificación JWT. La función consulta PostgREST con la sesión de quien ha entrado y la clave pública del proyecto. La tabla `qr_covers` guarda identificadores, posiciones y preferencias. Solo el titular puede consultarla y cambiar el estado. Las portadas y el índice de la cuenta no forman parte de los archivos de GitHub Pages. En una instalación vacía usa **Actualizar** para incorporar las páginas siguientes.
 
 La migración de la cola se ejecuta una sola vez. Mantén `qr_private` fuera de los esquemas expuestos por la API. Sus tablas de reservas e historial tienen RLS. La función `public.qr_publication_queue` se ejecuta con los permisos del usuario autenticado, comprueba que sea el titular y serializa las operaciones de su cuenta. Las reservas vencidas se excluyen de inmediato y se purgan en la siguiente escritura, sin necesidad de tareas programadas.
 

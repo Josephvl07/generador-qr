@@ -1,4 +1,5 @@
-import { Check, ChevronDown, ImagePlus, LoaderCircle, QrCode, RefreshCw, ScanLine, SlidersHorizontal, Upload, X, Zap } from 'lucide-react'
+import { Check, ChevronDown, Clapperboard, ImagePlus, Images, LayoutGrid, LoaderCircle, Mountain, QrCode, RefreshCw, ScanLine, SlidersHorizontal, Upload, X, Zap } from 'lucide-react'
+import type { Collection } from '../types/batch'
 import type { ReactNode } from 'react'
 import type { BatchState } from '../lib/useBatch'
 import { LEVELS, type Level, type Height } from '../lib/variants'
@@ -16,6 +17,12 @@ const examples: Record<Level, { caption: string; detail: string }> = {
 }
 
 type Props = {
+  collection: Collection
+  chooseCollection: (value: Collection) => void
+  coverCount: number
+  selected: boolean
+  reading: boolean
+  preview?: string
   level: Level
   choose: (level: Level) => void
   height: Height
@@ -35,6 +42,7 @@ type Props = {
 }
 
 export function AutomaticGenerator({ level, choose, height, resize, qr, loading, busy, addQr,
+  collection, chooseCollection, coverCount, selected, reading, preview,
   removeQr, repeat, manual, single, batch, started, hasReference, children }: Props) {
   const url = useBlobUrl(qr)
   const { running, ready, progress } = batch
@@ -43,7 +51,22 @@ export function AutomaticGenerator({ level, choose, height, resize, qr, loading,
     <section className="automatic" aria-labelledby="auto-title">
       <div className="auto-heading">
         <h1 id="auto-title">Genera {AUTOMATIC_COUNT} imágenes <span>con tu QR</span></h1>
-        <p>Al subir tu QR, la app elige los fondos y crea las imágenes automáticamente.</p>
+        <div className="collection-bar">
+          <div className="collection-choices" role="group" aria-label="Fondos automáticos">
+            {([['afterlive','afterlive',Clapperboard], ['landscape','Paisajes',Mountain], ['mixed','Variados',LayoutGrid]] as const)
+              .map(([key,label,Icon])=><button type="button" key={key} disabled={busy}
+                aria-pressed={collection===key} onClick={()=>chooseCollection(key)}>
+                <Icon size={17} aria-hidden="true" />{label}
+              </button>)}
+          </div>
+          <div className="collection-note">
+            {collection==='afterlive' ? <>
+              <span>{reading && !coverCount ? 'Cargando portadas…'
+                : coverCount + (coverCount===1 ? ' portada' : ' portadas') + (selected ? (coverCount===1 ? ' elegida' : ' elegidas') : ' disponibles')}</span>
+              <a href="#portadas"><Images size={16} aria-hidden="true" />Elegir portadas</a>
+            </> : collection==='landscape' ? 'Solo paisajes, cielos y atardeceres.' : 'Fotos, fondos guardados y degradados.'}
+          </div>
+        </div>
       </div>
       <div className="auto-workspace">
         <fieldset className="camouflage" disabled={busy}>
@@ -52,7 +75,8 @@ export function AutomaticGenerator({ level, choose, height, resize, qr, loading,
             {(Object.keys(LEVELS) as Level[]).map(value => (
               <button type="button" key={value} aria-label={value} aria-pressed={level === value}
                 aria-describedby={'example-' + value} onClick={() => choose(value)}>
-                <span className="camouflage-preview" aria-hidden="true">
+                <span className="camouflage-preview" aria-hidden="true"
+                  style={preview && collection==='afterlive' ? {backgroundImage:'linear-gradient(#10081726,#10081755), url('+preview+')',backgroundPosition:'center 35%'} : undefined}>
                   <img src={sample} alt="" />
                   {level === value && <span><Check size={14} strokeWidth={3} /></span>}
                 </span>
@@ -106,7 +130,7 @@ export function AutomaticGenerator({ level, choose, height, resize, qr, loading,
           </>}
           {batch.error && <p className="import-error" role="alert">{batch.error}</p>}
           <p className="auto-tip">{running ? 'Mantén la página abierta hasta que termine.'
-            : done ? 'Puedes cambiar el camuflaje y volver a generar con este QR.'
+            : done ? 'Puedes cambiar los fondos o el camuflaje y repetir con este QR.'
               : batch.uploads.online ? 'Cada tanda se guarda en tu Biblioteca.' : 'Las imágenes se guardarán aquí hasta que tengas conexión.'}</p>
         </section>
       </div>

@@ -1,6 +1,8 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useState, type ReactElement } from 'react'
 import { Check, CloudCheck, CloudOff, ImagePlus, Images, LoaderCircle, LogOut, ScanQrCode, Settings, ShieldCheck, X } from 'lucide-react'
 import Biblioteca from './Biblioteca'
+import Portadas from './Portadas'
+import { coverFiles, coverIndex, syncCovers, eligible, type Cover } from '../lib/covers'
 import { Ajustes, useExpressSettings } from './Ajustes'
 import { AutomaticGenerator, AUTOMATIC_COUNT } from '../components/AutomaticGenerator'
 import { LEVELS, type Height, type Level } from '../lib/variants'
@@ -13,7 +15,7 @@ import { prepareQr, verifyScan } from '../lib/qr'
 import { BatchControls } from '../components/BatchControls'
 import { BatchGallery } from '../components/BatchGallery'
 import { useBatch } from '../lib/useBatch'
-import type { BatchSettings } from '../types/batch'
+import type { BatchSettings, Collection } from '../types/batch'
 import './generador.css'
 import './lotes.css'
 import './express.css'
@@ -51,6 +53,56 @@ export default function Generador({ email, ownerId, themeToggle }: {
   const [route, setRoute] = useState(location.hash)
   const library = route === '#biblioteca'
   const preferences = route === '#ajustes'
+  const gallery = route === '#portadas'
+  const collectionKey = 'generador-qr:fondos:' + ownerId
+  const [collection,setCollection] = useState<Collection>(() => {
+    try {
+      const value = localStorage.getItem(collectionKey)
+      if (value === 'mixed' || value === 'landscape') return value
+    } catch { /* La selección seguirá disponible durante esta sesión. */ }
+    return 'afterlive'
+  })
+  function chooseCollection(value:Collection) {
+    setCollection(value)
+    try { localStorage.setItem(collectionKey,value) } catch { /* Preferencia de esta sesión. */ }
+  }
+  const [covers,setCovers] = useState<Cover[]>([])
+  const [sample,setSample] = useState<File>()
+  const candidates = eligible(covers)
+  const sampleId = collection==='afterlive' && !gallery && !library && !preferences ? candidates[0]?.id : undefined
+  useEffect(()=>{
+    let closed = false
+    setSample(undefined)
+    if (sampleId) void coverFiles(ownerId,[sampleId]).then(files=>{
+      if (!closed) setSample(files.get(sampleId))
+    }).catch(()=>{})
+    return ()=>{ closed=true }
+  },[ownerId,sampleId])
+  const sampleUrl = useBlobUrl(sample)
+  const [reading,setReading] = useState(true)
+  const [coverError,setCoverError] = useState<string>()
+  const refresh = useCallback(async () => {
+    setReading(true)
+    try {
+      setCovers(await coverIndex(ownerId))
+      setCoverError(undefined)
+    } catch {
+      setCoverError('No se pudo cargar el catálogo de portadas. Revisa tu conexión.')
+    } finally { setReading(false) }
+  },[ownerId])
+  useEffect(() => {
+    if (!gallery && collection!=='afterlive') return
+    let closed = false
+    async function load() {
+      await refresh()
+      if (closed) return
+      const changed = await syncCovers(ownerId).catch(()=>false)
+      if (!closed && changed) await refresh()
+    }
+    void load()
+    window.addEventListener('online',load)
+    return () => { closed = true; window.removeEventListener('online',load) }
+  },[gallery,collection,ownerId,refresh])
   const expressSettings = useExpressSettings(ownerId)
   const [mode, setMode] = useState<'auto' | 'manual' | 'single'>('auto')
   const automatic = mode === 'auto'
@@ -104,7 +156,7 @@ export default function Generador({ email, ownerId, themeToggle }: {
     if (!batch.ready || batch.running) return
     setAutoStarted(true)
     batch.start({ level: autoLevel, height: autoHeight, count: AUTOMATIC_COUNT,
-      qr: file, reference, backgrounds: [], express: expressSettings.values })
+      qr: file, reference, backgrounds: [], express: {...expressSettings.values,collection} })
   }
 
   async function exit() {
@@ -217,7 +269,7 @@ export default function Generador({ email, ownerId, themeToggle }: {
 
       <div className="studio-inner studio-bar">
         <nav aria-label="Principal">
-          <a href="#generador" onClick={() => { if (!busy) setMode('auto') }} aria-current={!library && !preferences ? 'page' : undefined}><ScanQrCode size={17} />Generador</a>
+          <a href="#generador" onClick={() => { if (!busy) setMode('auto') }} aria-current={!library && !preferences && !gallery ? 'page' : undefined}><ScanQrCode size={17} />Generador</a>
           <a href="#biblioteca" aria-current={library ? 'page' : undefined}><Images size={17} />Biblioteca</a>
           <a href="#ajustes" aria-current={preferences ? 'page' : undefined}><Settings size={17} />Ajustes</a>
         </nav>
@@ -232,9 +284,12 @@ export default function Generador({ email, ownerId, themeToggle }: {
       </div>
       {library && <Biblioteca ownerId={ownerId} revision={revision} onDeleted={batch.remove} />}
       {preferences && <Ajustes {...expressSettings} />}
-      <main className="studio-inner" hidden={library || preferences}>
+      {gallery && <Portadas ownerId={ownerId} covers={covers} loading={reading} error={coverError} refresh={refresh} busy={busy} />}
+      <main className="studio-inner" hidden={library || preferences || gallery}>
         {automatic ? <>
           <AutomaticGenerator level={autoLevel} choose={chooseLevel} height={autoHeight} resize={setAutoHeight}
+            collection={collection} chooseCollection={chooseCollection} coverCount={candidates.length} preview={sampleUrl}
+            selected={covers.some(row=>row.state==='selected')} reading={reading}
             qr={qr?.file} loading={loadingQr} busy={busy} addQr={addQr} batch={batch} started={autoStarted}
             removeQr={() => { setQr(undefined); setAutoStarted(false); clearOutput() }}
             repeat={() => { if (qr && !busy) startAutomatic(qr.file) }}

@@ -29,6 +29,7 @@ test('un solo QR genera tres tandas de 20 con descanso, estadísticas y colisió
   await page.getByRole('button', { name: 'Iniciar sesión' }).click()
   await expect(page.getByRole('heading', { name: 'Genera 20 imágenes con tu QR' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Seleccionar fondos' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Variados', exact: true }).click()
   await page.getByLabel('Archivo QR', { exact: true }).setInputFiles('tests/fixtures/qr.png')
   let previous = new Set()
   for (let round = 1; round <= 3; round++) {

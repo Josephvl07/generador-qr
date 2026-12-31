@@ -3,6 +3,7 @@ import { cacheAsset, cached, localHistory } from './batch-store'
 import { clientFor, check } from './cloud'
 import { fileId, mergeHistory, usageFrom, type Stats } from './history'
 import { cleanJpeg } from './clean'
+import { afterlivePhotos } from './covers'
 
 export const categories: Record<string,string> = {
   paisajes: 'Paisajes naturales', texturas: 'Texturas', urbano: 'Noches urbanas',
@@ -109,6 +110,7 @@ export async function getUsage(owner: string): Promise<Stats[]> {
 
 export async function prepareAssets(job: BatchJob): Promise<AssetContext> {
   const owner = job.ownerId
+  const collection = job.express?.collection
   const [remote, local, catalog] = await Promise.all([
     cacheOrFetch<HistoryRow[]>(owner,'remoteHistory',async () => {
       const client = await clientFor(owner)
@@ -116,7 +118,7 @@ export async function prepareAssets(job: BatchJob): Promise<AssetContext> {
         .select('id,asset_id,categoria,created_at,batch_id,params_key,filename')
         .eq('owner_id',owner).order('created_at').order('id').range(from,to))
     }, []),
-    localHistory(owner), savedBackgrounds(owner),
+    localHistory(owner), collection === 'afterlive' || collection === 'landscape' ? [] : savedBackgrounds(owner),
   ])
   const history = mergeHistory(remote,local)
   const usage = usageFrom(history)
@@ -125,7 +127,9 @@ export async function prepareAssets(job: BatchJob): Promise<AssetContext> {
     return catalog.find(a=>a.asset_id===asset_id) ?? {asset_id,name:file.name,categoria:'manual'}
   }))
   const photos: AssetContext['photos'] = []
-  if (job.express) {
+  if (collection === 'afterlive') {
+    photos.push(...await afterlivePhotos(owner,usage,job.count))
+  } else if (job.express && collection !== 'landscape') {
     // Limitar descargas y memoria en móviles. Rotar primero los fondos menos recientes.
     const dates = new Map(usage.map(u=>[u.asset_id,Date.parse(u.ultima_fecha)]))
     const eligible = catalog.sort((a,b)=>(dates.get(a.asset_id)??0)-(dates.get(b.asset_id)??0)).slice(0,36)

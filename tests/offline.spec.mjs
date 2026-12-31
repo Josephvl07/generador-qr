@@ -31,6 +31,7 @@ test('la compilación reabre el generador sin red solo con la sesión ya autoriz
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Genera 20 imágenes con tu QR' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Seleccionar fondos' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Variados', exact: true }).click()
     await page.getByLabel('Archivo QR', { exact: true }).setInputFiles('tests/fixtures/qr.png')
     await expect(page.locator('.variant-tile')).toHaveCount(20, { timeout: 40_000 })
     const saved = await page.evaluate(async owner => {

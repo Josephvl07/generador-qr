@@ -1,0 +1,228 @@
+@layer components {
+  .covers {
+    --cover-accent: var(--accent-text, #af3016);
+    --cover-danger: var(--error-text, #a72a1b);
+    --cover-bg: var(--page, #fff);
+    padding-bottom: 2.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .covers :is(button, input, a):focus-visible {
+    outline: 3px solid var(--cover-accent);
+    outline-offset: 2px;
+  }
+  .covers button:disabled { opacity: .48; cursor: not-allowed; }
+  .covers :is(.cover-links, .cover-tools, .cover-pager, .cover-marked) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .35rem .75rem;
+  }
+  .covers :is(button:not(.cover-card), .cover-links a, form, label, .cover-tabs, .cover-buttons,
+    .cover-pager > div, .cover-dialog > div, .cover-retry, .cover-offline, .cover-notice) {
+    display: flex;
+    gap: .45rem;
+    align-items: center;
+  }
+  .covers :is(button:not(.cover-card), .cover-links a) {
+    font-size: .9rem;
+    font-weight: 600;
+    min-height: 2.75rem;
+    justify-content: center;
+    border-radius: .75rem;
+  }
+  .covers svg { flex-shrink: 0; }
+  .cover-links { margin-top: 1rem; }
+  .cover-links, .cover-marked button, .cover-retry button, .cover-pager > button { color: var(--cover-accent); }
+  .cover-links :is(button:enabled, a):hover, .cover-marked button:enabled:hover,
+  .cover-pager > button:enabled:hover, .cover-retry button:hover { text-decoration: underline; }
+  .covers .studio-heading { margin-block: 1rem 1.6rem; }
+  .covers .studio-heading p { max-width: 48rem; }
+  .covers .studio-heading p + p { margin-top: .35rem; font-size: .875rem; }
+  .cover-offline { color: var(--quiet); margin-bottom: 1rem; }
+  .cover-tools { scroll-margin-top: .5rem; margin-top: .875rem; }
+  .covers .cover-tabs {
+    gap: .15rem;
+    padding: .2rem;
+    border-radius: .95rem;
+    background-color: var(--panel, #f6f4f1);
+  }
+  .cover-tabs button { padding-inline: .9rem; color: var(--quiet); }
+  .cover-tabs button span { font-weight: 500; font-size: .82rem; }
+  .cover-tabs button[aria-pressed=true] {
+    box-shadow: 0 1px 5px #3c200e1f;
+    background: var(--hover, white);
+    color: var(--cover-accent);
+  }
+  .cover-tools form { color: var(--quiet); font-size: .88rem; }
+  .cover-tools input, .cover-tools form button, .cover-pager > div button,
+  .cover-dialog button, .cover-buttons button {
+    background: var(--control, white);
+    border: 1px solid var(--line);
+    border-radius: .7rem;
+    color: var(--color-ink);
+  }
+  .cover-tools input {
+    height: 2.75rem;
+    width: 5.75rem;
+    min-width: 0;
+    font-size: 1rem;
+    padding-inline: .75rem;
+  }
+  .cover-tools form button, .cover-pager > div button { min-width: 2.75rem; }
+  .cover-tools form button:enabled:hover, .cover-pager > div button:enabled:hover,
+  .cover-buttons button:enabled:hover, .cover-dialog button:enabled:hover {
+    border-color: var(--cover-accent);
+  }
+  .cover-pager {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    background: var(--cover-bg);
+    margin-block: .55rem .85rem;
+    padding-block: .45rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .cover-pager > div > span { min-width: 7.25rem; text-align: center; font-size: .88rem; }
+  .cover-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  .cover-card {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    background-color: var(--panel, #f5f3f1);
+    border-radius: .875rem;
+    color: var(--quiet);
+    scroll-margin-block: 4.5rem 11rem;
+  }
+  .cover-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cover-card:enabled:hover, .cover-card[aria-pressed=true] {
+    box-shadow: 0 0 0 2px var(--cover-bg), 0 0 0 4px var(--color-accent);
+  }
+  .cover-check {
+    position: absolute;
+    top: .6rem;
+    left: .6rem;
+    display: grid;
+    place-items: center;
+    width: 1.55rem;
+    height: 1.55rem;
+    border: 2px solid white;
+    border-radius: .5rem;
+    color: white;
+    background: #1208024a;
+    box-shadow: 0 1px 5px #15090052;
+  }
+  .cover-card[aria-pressed=true] .cover-check { background: #c33411; }
+  .cover-caption {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .2rem;
+    font-size: .84rem;
+    font-weight: 650;
+    padding: 2rem .65rem .6rem;
+    background: linear-gradient(transparent, #140b06e6);
+    color: white;
+  }
+  .cover-caption span { display: flex; align-items: center; gap: .2rem; font-size: .75rem; }
+  .cover-caption svg { color: #ffd261; }
+  .cover-empty, .cover-missing { display: grid; justify-items: center; gap: .5rem; color: var(--quiet); }
+  .cover-empty { text-align: center; padding: 4rem 1rem; }
+  .cover-missing { font-size: .8rem; }
+  .cover-retry { font-size: .87rem; color: var(--quiet); margin-bottom: .5rem; }
+  .cover-actions {
+    position: sticky;
+    bottom: max(.55rem, env(safe-area-inset-bottom));
+    z-index: 3;
+    margin-top: 1.25rem;
+    background: var(--panel, white);
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    padding: .25rem 1rem 1rem;
+    box-shadow: 0 4px 30px #1a0b042b;
+  }
+  .cover-marked { font-weight: 630; font-size: .95rem; margin-bottom: .25rem; }
+  .cover-marked small { font-weight: 450; font-size: .83rem; color: var(--quiet); }
+  .cover-buttons { flex-wrap: wrap; }
+  .cover-buttons button, .cover-dialog button { padding: .55rem 1rem; }
+  .cover-buttons .cover-save {
+    background: var(--color-accent);
+    color: var(--on-accent, white);
+    border-color: transparent;
+  }
+  .cover-buttons .cover-danger { margin-left: auto; color: var(--cover-danger); }
+  .cover-notice {
+    position: fixed;
+    z-index: 4;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    padding: .8rem 1.2rem;
+    border-radius: .875rem;
+    font-size: .94rem;
+    font-weight: 570;
+    background: var(--color-ink);
+    color: var(--cover-bg);
+    box-shadow: 0 3px 12px #14080026;
+    pointer-events: none;
+  }
+  .covers:has(.cover-actions) .cover-notice { display: none; }
+  body:has(.cover-dialog[open]) { overflow: hidden; }
+  .cover-dialog {
+    margin: auto;
+    padding: 1.4rem;
+    width: min(27rem, 100vw - 2rem);
+    max-height: calc(100dvh - 2rem);
+    background: var(--panel, white);
+    color: var(--color-ink);
+    border-radius: 1rem;
+    box-shadow: 0 12px 50px #14090040;
+  }
+  .cover-dialog::backdrop { background: #150d09a8; }
+  .cover-dialog h2 { font-size: 1.35rem; font-weight: 660; letter-spacing: -.03em; line-height: 1.22; }
+  .cover-dialog p { margin-top: .875rem; line-height: 1.5; }
+  .cover-dialog .cover-ids { color: var(--quiet); font-size: .9rem; }
+  .cover-dialog > div { margin-top: 1.25rem; justify-content: end; flex-wrap: wrap; }
+  .cover-dialog .cover-danger { background: #a72a1b; color: white; border-color: transparent; }
+  @media (max-width: 58rem) {
+    .cover-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .875rem; }
+  }
+  @media (max-width: 46rem) {
+    .cover-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+    .covers .cover-tabs { width: 100%; }
+    .covers .cover-tabs button { flex: 1; gap: .3rem; padding-inline: .2rem; font-size: .84rem; }
+    .cover-tools form, .cover-tools label { width: 100%; }
+    .cover-tools label { justify-content: space-between; }
+    .cover-tools input { flex: 1; max-width: 8rem; }
+    .cover-tools form button { width: 3.5rem; }
+    .cover-actions { margin-inline: -.45rem; padding: .25rem .65rem .7rem; }
+    .cover-marked small { display: block; }
+    .cover-buttons button { flex: 1 1 7rem; font-size: .8rem; padding: .4rem .5rem; }
+    .cover-pager > div > span { min-width: 3.25rem; }
+    .cover-pager > div > span > span { display: none; }
+  }
+  @media (max-width: 29rem) {
+    .cover-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .covers .cover-tabs button { flex-direction: column; gap: .05rem; padding-block: .3rem; }
+    .covers .cover-pager { gap: .25rem; }
+    .covers .cover-pager > div { gap: .25rem; }
+    .covers .cover-pager > button, .covers .cover-marked button { font-size: .81rem; gap: .25rem; }
+    .cover-marked small { font-size: .74rem; }
+  }
+  @media (max-width: 22rem) {
+    .covers .cover-pager > button svg { display: none; }
+    .covers .cover-dialog > div { display: grid; justify-content: stretch; }
+  }
+}

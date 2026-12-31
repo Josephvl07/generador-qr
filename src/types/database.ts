@@ -1,4 +1,5 @@
 import type { Asset, Generation, HistoryRow } from './batch'
+export type CoverState = 'available' | 'selected' | 'trash' | 'removed'
 type GenerationRow = Generation & { owner_id: string }
 type Owned<T> = T & { owner_id: string }
 type AssetTable<T> = { Row: Owned<T>; Insert: Owned<T>; Update: Partial<Owned<T>>; Relationships: [] }
@@ -6,6 +7,12 @@ type AssetTable<T> = { Row: Owned<T>; Insert: Owned<T>; Update: Partial<Owned<T>
 export type Database = {
   public: {
     Tables: {
+      qr_covers: {
+        Row: { id: string; owner_id: string; position: number; state: CoverState }
+        Insert: { id: string }
+        Update: { state: CoverState }
+        Relationships: []
+      }
       asset_history: AssetTable<HistoryRow & { registered?: boolean }>
       backgrounds: AssetTable<Asset>
       asset_usage: AssetTable<Asset & { veces_usado: number; ultima_fecha: string }>
