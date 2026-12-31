@@ -8,8 +8,8 @@ async function state(page) {
   })
 }
 
-test('solo QR en Express, tres tandas, descanso, estadísticas y colisión de nombre antes de subir', async ({ page }) => {
-  test.setTimeout(180_000)
+test('un solo QR genera tres tandas de 20 con descanso, estadísticas y colisión de nombre antes de subir', async ({ page }) => {
+  test.setTimeout(210_000)
   let conflict, lostResponse = false
   await page.route('**/rest/v1/asset_history*', async route => {
     if (route.request().method() !== 'POST' || conflict) return route.continue()
@@ -27,14 +27,16 @@ test('solo QR en Express, tres tandas, descanso, estadísticas y colisión de no
   await page.getByLabel('Correo electrónico').fill('demo@qr.test')
   await page.getByLabel('Contraseña', { exact: true }).fill('solo-local')
   await page.getByRole('button', { name: 'Iniciar sesión' }).click()
-  await page.getByRole('switch', { name: 'Modo Express' }).click()
+  await expect(page.getByRole('heading', { name: 'Genera 20 imágenes con tu QR' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Seleccionar fondos' })).toHaveCount(0)
   await page.getByLabel('Archivo QR', { exact: true }).setInputFiles('tests/fixtures/qr.png')
   let previous = new Set()
   for (let round = 1; round <= 3; round++) {
-    await page.getByRole('button', { name: 'Generar lote · 15 PNG' }).click()
-    await expect.poll(async () => (await state(page)).rows.length, { timeout: 55_000 }).toBe(15 * round)
+    if (round > 1) await page.getByRole('button', { name: 'Generar otras 20' }).click()
+    await expect.poll(async () => (await state(page)).rows.length, { timeout: 60_000 }).toBe(20 * round)
     const { rows, history, usage, objects, uploads } = await state(page)
-    const current = rows.slice(0, 15)
+    const current = rows.slice(0, 20)
+    expect(new Set(rows.map(r => r.batch_id)).size).toBe(round)
     expect(new Set(current.map(r => r.batch_id)).size).toBe(1)
     expect(current.every(r => r.level === 'Medio' && r.categoria && r.params_key && !previous.has(r.asset_id))).toBe(true)
     previous = new Set(current.map(r => r.asset_id))
@@ -51,7 +53,8 @@ test('solo QR en Express, tres tandas, descanso, estadísticas y colisión de no
     expect(objects.length).toBe(rows.length * 2)
     expect(lostResponse).toBe(true)
     expect(uploads).toBe(rows.length * 2)
-    await expect(page.locator('.variant-tile')).toHaveCount(15)
+    await expect(page.locator('.variant-tile')).toHaveCount(20)
+    await expect(page.getByRole('button', { name: 'Generar otras 20' })).toBeEnabled()
   }
 })
 

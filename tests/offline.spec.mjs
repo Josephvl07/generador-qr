@@ -29,14 +29,11 @@ test('la compilación reabre el generador sin red solo con la sesión ya autoriz
     await expect(page.getByText('Cerrar sesión')).toBeVisible()
     await context.setOffline(true)
     await page.reload()
-    await expect(page.getByRole('heading', { name: 'Generación por lotes' })).toBeVisible()
-    await page.getByLabel('Archivos de fondo').setInputFiles(['src/assets/atardecer.webp', 'tests/fixtures/costa.webp'])
+    await expect(page.getByRole('heading', { name: 'Genera 20 imágenes con tu QR' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Seleccionar fondos' })).toHaveCount(0)
     await page.getByLabel('Archivo QR', { exact: true }).setInputFiles('tests/fixtures/qr.png')
-    await expect(page.getByRole('button', { name: 'Generar lote · 30 PNG' })).toBeEnabled()
-    await page.getByRole('switch', { name: 'Modo Express' }).click()
-    await page.getByRole('button', { name: 'Generar lote · 15 PNG' }).click()
-    await expect(page.locator('.variant-tile')).toHaveCount(15, { timeout: 40_000 })
-    const usedPack = await page.evaluate(async owner => {
+    await expect(page.locator('.variant-tile')).toHaveCount(20, { timeout: 40_000 })
+    const saved = await page.evaluate(async owner => {
       const db = await new Promise(resolve => {
         const open = indexedDB.open('generador-qr-' + owner)
         open.onsuccess = () => resolve(open.result)
@@ -44,9 +41,13 @@ test('la compilación reabre el generador sin red solo con la sesión ya autoriz
       const history = db.transaction('history').objectStore('history').getAll()
       const rows = await new Promise(resolve => { history.onsuccess = () => resolve(history.result) })
       db.close()
-      return rows.some(r => r.asset_id.startsWith('pack-'))
+      return { size: rows.length, batches: new Set(rows.map(r => r.batch_id)).size,
+        usedPack: rows.some(r => r.asset_id.startsWith('pack-')) }
     }, user.id)
-    expect(usedPack).toBe(true)
+    expect(saved).toEqual({ size: 20, batches: 1, usedPack: true })
+    await page.getByRole('button', { name: 'Usar mis fotos' }).click()
+    await page.getByLabel('Archivos de fondo').setInputFiles(['src/assets/atardecer.webp', 'tests/fixtures/costa.webp'])
+    await expect(page.getByRole('button', { name: 'Generar lote · 30 PNG' })).toBeEnabled()
     await page.evaluate(() => localStorage.removeItem('generador-qr:verified'))
     await page.reload()
     await expect(page.getByRole('alert')).toContainText('Conéctate')

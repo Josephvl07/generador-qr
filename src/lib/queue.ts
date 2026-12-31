@@ -137,7 +137,7 @@ export function usePublicationQueue(owner: string, revision: number) {
       const { plan } = await request(owner, { p_action: 'plan', p_count: count })
       if (!plan) throw new Error('Plan no disponible.')
       if (plan.length !== count) throw new QueueError(
-        'No hay una secuencia de ' + count + ' variantes compatibles. Prueba con menos imágenes o genera un lote Express con otros fondos.')
+        'No hay una secuencia de ' + count + ' variantes compatibles. Prueba con menos imágenes o genera otras 20 con fondos automáticos.')
       // Comprobar y normalizar cada PNG antes de reservar. Nunca cargar N originales a la vez.
       setProgress({ current: 0, total: count })
       for (const [index, row] of plan.entries()) {

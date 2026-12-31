@@ -13,7 +13,7 @@ const fields = [
   {
     id: 'poolSize',
     title: 'Fondos candidatos',
-    hint: 'Para cada variante, Express elige al azar entre los fondos mejor puntuados. Un número alto da más variedad.',
+    hint: 'La app elige entre los fondos que mejor combinan con tu QR. Un número alto da más variedad.',
     max: 20,
   },
 ] as const
@@ -51,7 +51,7 @@ export function Ajustes({ values, change, status }: ReturnType<typeof useExpress
       <p>Las preferencias se aplicarán al próximo lote en este dispositivo.</p>
     </div>
     <section className="preferences-panel" aria-labelledby="express-heading">
-      <h2 className="express-title" id="express-heading"><Zap size={20} aria-hidden="true" />Modo Express</h2>
+      <h2 className="express-title" id="express-heading"><Zap size={20} aria-hidden="true" />Fondos automáticos</h2>
       {fields.map(({ id, max, title, hint }) => <div key={id} className="preference">
         <div>
           <label htmlFor={id}>{title}</label>

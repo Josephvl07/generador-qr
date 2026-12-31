@@ -143,6 +143,7 @@ test('una caída de red deja el PNG pendiente tras dos reintentos y reabrir lo r
 test('un lote en línea empieza a subir mientras sigue generando y no bloquea la navegación', async ({ page }) => {
   test.setTimeout(90_000)
   await login(page)
+  await page.getByRole('button', { name: 'Usar mis fotos' }).click()
   await page.getByLabel('Variantes por fondo').selectOption('10')
   await page.getByLabel('Archivos de fondo').setInputFiles(['src/assets/atardecer.webp', 'tests/fixtures/costa.webp'])
   await page.getByLabel('Archivo QR', { exact: true }).setInputFiles('tests/fixtures/qr.png')

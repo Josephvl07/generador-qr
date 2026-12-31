@@ -1,5 +1,5 @@
 import { Layers, Minus, Plus, RectangleVertical, Square } from 'lucide-react'
-import { LEVELS, type Level } from '../lib/variants'
+import { LEVELS, type Level, type Height } from '../lib/variants'
 import type { BatchSettings } from '../types/batch'
 import type { BatchState } from '../lib/useBatch'
 
@@ -13,31 +13,38 @@ type Props = {
   settings: BatchSettings
   change: (settings: BatchSettings) => void
   backgrounds: number
-  express: boolean
   disabled: boolean
   batch: BatchState
   generate: () => void
 }
 
-export function BatchControls({ settings, change, backgrounds, express, disabled, batch, generate }: Props) {
+export function FormatOptions({ height, running, onChange }: {
+  height: Height; running: boolean; onChange: (height: Height) => void
+}) {
+  return (
+    <fieldset disabled={running} className="batch-options">
+      <legend>Formato de salida</legend>
+      <div className="format-options">
+        {([1080, 1920] as const).map(size => {
+          const Icon = size === 1080 ? Square : RectangleVertical
+          return <button key={size} type="button" aria-pressed={height === size}
+            onClick={() => onChange(size)}>
+            <Icon size={24} strokeWidth={1.7} aria-hidden="true" />
+            <span>{size === 1080 ? 'Cuadrado' : 'Vertical'}<small>1080 × {size} px</small></span>
+          </button>
+        })}
+      </div>
+    </fieldset>
+  )
+}
+
+export function BatchControls({ settings, change, backgrounds, disabled, batch, generate }: Props) {
   const { level, height, count } = settings
   const { progress, running, ready } = batch
-  const total = express ? count : count * backgrounds
+  const total = count * backgrounds
   return (
     <section className="batch-controls" aria-label="Configuración del lote">
-      <fieldset disabled={running} className="batch-options">
-        <legend>Formato de salida</legend>
-        <div className="format-options">
-          {([1080, 1920] as const).map(size => {
-            const Icon = size === 1080 ? Square : RectangleVertical
-            return <button key={size} type="button" aria-pressed={height === size}
-              onClick={() => change({ ...settings, height: size })}>
-              <Icon size={24} strokeWidth={1.7} aria-hidden="true" />
-              <span>{size === 1080 ? 'Cuadrado' : 'Vertical'}<small>1080 × {size} px</small></span>
-            </button>
-          })}
-        </div>
-      </fieldset>
+      <FormatOptions height={height} running={running} onChange={size => change({ ...settings, height: size })} />
       <fieldset disabled={running} className="batch-options">
         <legend>Nivel de integración</legend>
         <div className="level-options">
@@ -49,7 +56,7 @@ export function BatchControls({ settings, change, backgrounds, express, disabled
         <p>{descriptions[level]}</p>
       </fieldset>
       <div className="count-control">
-        <label htmlFor="count">{express ? 'Variantes por lote' : 'Variantes por fondo'}<small>Entre 10 y 20</small></label>
+        <label htmlFor="count">Variantes por fondo<small>Entre 10 y 20</small></label>
         <div>
           <button type="button" aria-label="Restar una variante" disabled={running || count <= 10}
             onClick={() => change({ ...settings, count: count - 1 })}><Minus size={17} /></button>
@@ -69,7 +76,7 @@ export function BatchControls({ settings, change, backgrounds, express, disabled
       {progress.total > 0 && !batch.error && (
         <div className="batch-progress">
           <div role="status">
-            {running && express && !progress.current ? 'Seleccionando fondos…' : running ? `Variante ${progress.current} de ${progress.total}`
+            {running ? `Variante ${progress.current} de ${progress.total}`
               : `${progress.current} PNG guardados en ${(progress.elapsed / 1000).toFixed(1)} s`}
             <a href="#resultados">Ver lote</a>
           </div>

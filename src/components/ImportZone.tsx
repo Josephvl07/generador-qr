@@ -18,15 +18,16 @@ type ImportZoneProps = {
   onImport: (files: File[]) => Promise<void>
   busy: boolean
   disabled: boolean
+  label?: string
   children?: ReactNode
 }
 
-export function ImportZone({ kind, remaining, onImport, busy, disabled, children }: ImportZoneProps) {
+export function ImportZone({ kind, remaining, onImport, busy, disabled, children, label }: ImportZoneProps) {
   const [error, setError] = useState('')
   const qr = kind === 'qr'
   const reference = kind === 'reference'
   const Icon = busy ? LoaderCircle : qr ? QrCode : ImagePlus
-  const label = qr ? 'Seleccionar QR' : reference ? 'Seleccionar referencia' : 'Seleccionar fondos'
+  const defaultLabel = qr ? 'Seleccionar QR' : reference ? 'Seleccionar referencia' : 'Seleccionar fondos'
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     accept: qr ? png : formats,
     multiple: kind === 'background',
@@ -57,7 +58,7 @@ export function ImportZone({ kind, remaining, onImport, busy, disabled, children
       {remaining > 0 && (
         <div {...getRootProps({
           role: 'button',
-          'aria-label': label,
+          'aria-label': label ?? defaultLabel,
           className: `import-zone ${isDragActive ? 'dragging' : ''} ${children ? 'filled' : ''}`,
           'aria-disabled': disabled || busy,
         })}>

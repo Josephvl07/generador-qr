@@ -1,38 +1,11 @@
 import { useEffect, useState } from 'react'
-import { BookmarkPlus, Check, ChevronDown, FolderOpen, Plus, Zap } from 'lucide-react'
+import { BookmarkPlus, Check, ChevronDown, FolderOpen, Plus } from 'lucide-react'
 import { categories, saveBackground, savedBackgrounds, savedFile } from '../lib/assets'
-import { pack } from '../lib/catalog'
-
-const samples = [
-  'paisajes-costa-turquesa', 'texturas-papeles-de-color', 'urbano-noria-azul',
-  'cielos-horizonte-rosa', 'comida-cafe-con-leche', 'plantas-flores-de-primavera',
-].flatMap(id => pack.filter(photo => photo.asset_id === 'pack-' + id))
 
 export function categoryName(category: string) {
   if (category === 'procedural') return 'Fondos generados'
   if (category === 'manual') return 'Sin clasificar'
   return categories[category] ?? category
-}
-
-export function ExpressToggle({ active, disabled, toggle }: {
-  active: boolean; disabled: boolean; toggle: () => void
-}) {
-  return (
-    <button type="button" className="express-toggle" role="switch" aria-label="Modo Express"
-      aria-checked={active} disabled={disabled} onClick={toggle} aria-describedby="express-info">
-      <span className="express-copy">
-        <span className="express-title"><Zap size={18} aria-hidden="true" />Modo Express</span>
-        <span id="express-info">{active
-          ? `${pack.length} fotos, tus fondos guardados y diseños generados.`
-          : 'Importa solo tu QR y deja que la app elija los fondos.'}</span>
-      </span>
-      <span className="express-switch" aria-hidden="true" />
-      {active && samples.length > 0 && <span className="express-samples" aria-hidden="true">
-        {samples.map(photo => <img key={photo.asset_id} src={photo.url} alt="" decoding="async" />)}
-        <span />
-      </span>}
-    </button>
-  )
 }
 
 type AssetList = Awaited<ReturnType<typeof savedBackgrounds>>

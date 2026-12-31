@@ -56,7 +56,7 @@ test('modo oscuro persistente en login, generador, biblioteca, diálogos y móvi
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390)
   await page.getByRole('link',{name:'Generador'}).click()
   await page.reload()
-  await expect(page.getByRole('heading',{name:'Generación por lotes'})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Genera 20 imágenes con tu QR'})).toBeVisible()
   await page.getByRole('button',{name:'Activar modo claro'}).click()
   await page.reload()
   await expect(root).toHaveAttribute('data-theme','light')

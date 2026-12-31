@@ -7,6 +7,7 @@ test('lote sin conexión de dos fondos, progreso, almacenamiento, detalle y desc
   await page.getByLabel('Correo electrónico').fill('demo@qr.test')
   await page.getByLabel('Contraseña', { exact: true }).fill('solo-local')
   await page.getByRole('button', { name: 'Iniciar sesión' }).click()
+  await page.getByRole('button', { name: 'Usar mis fotos' }).click()
   await expect(page.getByRole('heading', { name: 'Generación por lotes' })).toBeVisible()
   await expect(page.getByLabel('Variantes por fondo')).toHaveValue('15')
   await expect(page.getByRole('button', { name: 'Medio' })).toHaveAttribute('aria-pressed', 'true')

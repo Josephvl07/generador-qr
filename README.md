@@ -10,14 +10,23 @@ Usa Node.js 24. Ejecuta `npm ci`, [configura Supabase](#conectar-una-cuenta-real
 
 La interfaz sigue el tema del sistema hasta que elijas **Modo oscuro** o **Modo claro**. El navegador recuerda tu elección y los PNG conservan sus colores.
 
-## Modo Express y fondos privados
+## Generación automática de 20 imágenes
 
-En **Generador → Lote**, activa **Modo Express**, añade el PNG de tu QR y pulsa **Generar lote**. La referencia visual es opcional. El valor inicial es de **15 imágenes en total** en nivel Medio. Puedes elegir entre 10 y 20, cambiar el nivel o usar el formato vertical. Desactiva Express para volver a tus fondos manuales.
+**Generador** abre siempre en automático. Basta con el QR original en PNG de al menos 300 × 300 px.
+
+1. Elige el camuflaje. **Conservador** deja el QR más visible, **Medio** equilibra visibilidad y mezcla con el fondo, y **Agresivo** lo hace más discreto. El nivel inicial es Medio y el navegador recuerda el último elegido para esa cuenta.
+2. Pulsa **Subir QR y generar 20** o arrastra el PNG. La generación arranca en cuanto se valida el archivo. Los fondos se eligen automáticamente.
+3. En **Ver imágenes**, toca la que quieras y pulsa **Descargar PNG**. Comprueba en especial los QR marcados para revisión.
+4. Pulsa **Generar otras 20** para repetir con el mismo QR. Puedes cambiar el camuflaje entre tandas. Volver a la pantalla o recargarla por sí solo no inicia una tanda.
+
+En **Más opciones** puedes elegir el formato vertical o añadir una referencia visual antes de importar el QR. El formato inicial es cuadrado. La aplicación no impone una cuota acumulada de tandas. El espacio disponible en el dispositivo y en Supabase condiciona cuántas imágenes puedes conservar. Las subidas pendientes no impiden iniciar otra tanda.
+
+### Selección de fondos
 
 Para cada imagen, el motor compara [36 fotografías CC0 en seis categorías](docs/fondos.md), tus fotos guardadas y una nueva acuarela o degradado con grano generado en Canvas. Evalúa la luz en el área del QR, la proporción de superficie lisa y el detalle fino, incluido el margen. Favorece luminancias de 120 a 200 y reduce la prioridad de los fondos usados recientemente. Para limitar memoria y tráfico en móvil, incluye hasta 36 fondos privados por lote, empezando por los menos recientes.
 
 - En **Ajustes**, **Tandas consecutivas** indica cuántos lotes seguidos pueden usar una foto antes de que descanse un lote. Por defecto es 1. **Fondos candidatos** indica entre cuántos de los mejor puntuados se realiza el sorteo ponderado. Por defecto son 5. Las preferencias se guardan por cuenta en este navegador.
-- Para incorporar una foto, desactiva Express, selecciona el fondo importado, elige una categoría y pulsa **Añadir a biblioteca**. Se guarda una copia JPEG de hasta 1920 px de lado largo en el bucket privado `backgrounds`. Con **Mis fondos → Usar fondo** podrás recuperarla en otro dispositivo. También participa en Express.
+- Para incorporar una foto, abre **Usar mis fotos**, selecciona el fondo importado, elige una categoría y pulsa **Añadir a biblioteca**. Se guarda una copia JPEG de hasta 1920 px de lado largo en el bucket privado `backgrounds`. Con **Mis fondos → Usar fondo** podrás recuperarla en otro dispositivo. También participa en la selección automática.
 - En **Biblioteca → Estadísticas de fondos** se muestran los tres fondos y las tres categorías con más usos confirmados. Cada PNG suma un uso. Borrar el PNG conserva la estadística y su reserva para evitar repeticiones.
 
 ### Cómo se evitan las repeticiones
@@ -26,7 +35,7 @@ Cada lote tiene un identificador. Cada variante registra el fondo, su categoría
 
 Antes de subir un PNG se reserva su nombre completo (cinco caracteres aleatorios, timestamp y semilla) y la combinación fondo + parámetros en `asset_history`. Dos restricciones únicas impiden aceptar duplicados. Una colisión de nombre genera otro prefijo. Los lotes anteriores a la migración conservan sus nombres, pero carecen de los parámetros necesarios para reconstruir su historial de fondos.
 
-Sin red, Express puede usar el catálogo incluido, las fotos descargadas previamente y el historial disponible en el dispositivo. Si dos dispositivos desconectados generan la misma combinación, al sincronizar solo se acepta la primera. La otra queda local y pendiente. Los fondos personales nuevos requieren conexión para guardarse.
+Sin red, el generador automático puede usar el catálogo incluido, las fotos descargadas previamente y el historial disponible en el dispositivo. Si dos dispositivos desconectados generan la misma combinación, al sincronizar solo se acepta la primera. La otra queda local y pendiente. Los fondos personales nuevos requieren conexión para guardarse.
 
 ## Cola de publicación
 
@@ -34,7 +43,7 @@ Abre **Biblioteca → Cola de publicación**. El contador indica cuántas imáge
 
 1. Revisa la **Siguiente recomendada** y su estado de lectura. Toca su miniatura para abrir el PNG. La cola excluye las categorías de los tres últimos consumos y los fondos de los cinco últimos. Entre las opciones compatibles prefiere el nivel menos reciente y desempata con la fecha de creación más antigua.
 2. Cuando uses la imagen, escribe una etiqueta opcional de hasta 80 caracteres y pulsa **Consumir**. El servidor guarda la hora y actualiza la recomendación. Descargar o compartir por sí solo deja la imagen sin consumir. **Últimos consumos** muestra las cinco entradas recientes.
-3. Para trabajar en grupo, elige de 1 a 50 imágenes (10 por defecto) y pulsa **Preparar sesión**. Se ensaya la secuencia, se verifica cada PNG por separado y se vuelve a comprobar el orden en el servidor antes de reservarlos juntos. Si se agota una secuencia, el planificador prueba alternativas con un límite de búsqueda. Si la preparación falla, puedes reducir el tamaño o generar un lote Express con más categorías.
+3. Para trabajar en grupo, elige de 1 a 50 imágenes (10 por defecto) y pulsa **Preparar sesión**. Se ensaya la secuencia, se verifica cada PNG por separado y se vuelve a comprobar el orden en el servidor antes de reservarlos juntos. Si se agota una secuencia, el planificador prueba alternativas con un límite de búsqueda. Si la preparación falla, puedes reducir el tamaño o generar otra tanda automática con más categorías.
 4. **Descargar sesión** entrega archivos individuales con nombres como `session-1798642800000-01.png`. También puedes descargar uno solo. En móvil, confirma cada archivo en el panel nativo. **Consumir en sesión** marca la primera imagen pendiente, siempre que siga siendo compatible con los consumos de otros dispositivos o sesiones.
 
 Cada reserva dura 24 horas desde su creación. Solo vuelven a estar disponibles las variantes pendientes. La hora de Supabase determina la caducidad, incluso si la app estuvo cerrada. Las imágenes usadas siguen en la galería. Al borrar una imagen se conserva el registro de consumo con su etiqueta y los datos necesarios para la rotación y la gráfica.
@@ -61,7 +70,7 @@ En **Biblioteca** desplázate para cargar grupos de 20, ordenados de más recien
 
 ## Generar un lote manual
 
-1. Abre **Lote** y selecciona de 2 a 5 fondos y un PNG de QR. Puedes arrastrarlos. El lado menor debe medir al menos 1080 px en cada fondo y 300 px en el QR.
+1. Abre **Usar mis fotos** y selecciona de 2 a 5 fondos y un PNG de QR. Puedes arrastrarlos. El lado menor debe medir al menos 1080 px en cada fondo y 300 px en el QR.
 2. Si quieres orientar el encuadre y el color, importa una referencia visual. Su proporción, centro de contraste, luminosidad y paleta guían el recorte y los tonos. Sin referencia, el motor analiza cada fondo. No se transfieren personas ni objetos entre imágenes.
 3. Selecciona el formato cuadrado de 1080 × 1080 o el vertical de 1080 × 1920. Elige Conservador, Medio o Agresivo y de 10 a 20 imágenes por fondo. Por defecto son 15 PNG por fondo en nivel Medio y formato cuadrado. Tres fondos producirán 45 PNG.
 4. Pulsa **Generar lote**. La barra avanza después de guardar cada archivo. Mantén abierta la pestaña hasta terminar. Si la cierras, se conservan las variantes ya guardadas.
@@ -196,9 +205,9 @@ La navegación usa fragmentos (*hash routing*) como `/#generador` y `/#bibliotec
 
 ## Verificación
 
-- Las pruebas de cola ejecutan las políticas y la función SQL real en PGlite. Playwright comprueba la preparación, descarga, recuperación tras recargar y consumo de diez archivos, la reposición con Express y la cancelación en móvil. [Las pruebas binarias](tests/clean.spec.mjs) inspeccionan los bloques y sus CRC, comparan los bytes comprimidos y verifican las miniaturas JPEG.
+- Las pruebas de cola ejecutan las políticas y la función SQL real en PGlite. Playwright comprueba la preparación, descarga, recuperación tras recargar y consumo de diez archivos, la reposición con el generador automático y la cancelación en móvil. [Las pruebas binarias](tests/clean.spec.mjs) inspeccionan los bloques y sus CRC, comparan los bytes comprimidos y verifican las miniaturas JPEG.
 
-- Las pruebas de Express procesan tres tandas de 15 PNG con un único QR, fuerzan una colisión de nombre y simulan la pérdida de una confirmación. También comprueban el descanso de fondos, el catálogo sin red, la puntuación de regiones oscuras y la lectura a 250 y 200 px sobre fondos procedurales con el QR al 55 %.
+- Las pruebas del generador automático procesan tres tandas de 20 PNG con un único QR, fuerzan una colisión de nombre y simulan la pérdida de una confirmación. También comprueban el descanso de fondos, el catálogo sin red, la puntuación de regiones oscuras y la lectura a 250 y 200 px sobre fondos procedurales con el QR al 55 %.
 - `npm run build` comprueba los tipos y genera la web estática en `dist/`.
 - `npm run preview` sirve esa compilación.
 - `npm test` ejecuta las migraciones en PostgreSQL en memoria con PGlite y prueba la aplicación en Playwright. Usa un servidor aislado en el puerto 5197 con respuestas de Auth, Storage y PostgREST simuladas. En Windows se usa Chrome instalado. En otros sistemas ejecuta `npx playwright install chromium` una vez.
