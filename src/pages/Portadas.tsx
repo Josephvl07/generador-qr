@@ -12,6 +12,7 @@ type Props = {
   error?: string
   refresh: () => Promise<void>
   busy: boolean
+  onUseCovers?: () => void
 }
 
 const pageSize = 24
@@ -105,7 +106,7 @@ export default function Portadas(props: Props) {
   return <Gallery key={props.ownerId} {...props} />
 }
 
-function Gallery({ ownerId, covers, loading, error, refresh, busy }: Props) {
+function Gallery({ ownerId, covers, loading, error, refresh, busy, onUseCovers }: Props) {
   const [filter, setFilter] = useState<Filter>('all')
   const [page, setPage] = useState(0)
   const [marked, setMarked] = useState<Set<string>>(new Set())
@@ -215,7 +216,7 @@ function Gallery({ ownerId, covers, loading, error, refresh, busy }: Props) {
 
   return <main className="studio-inner covers">
     <div className="cover-links">
-      <a href="#generador"><ArrowLeft size={17} />Volver al generador</a>
+      <a href="#generador" onClick={onUseCovers}><ArrowLeft size={17} />{onUseCovers ? 'Usar en el generador' : 'Volver al generador'}</a>
       <button type="button" onClick={() => { retry(); void update() }} disabled={paused || !online}>
         <RefreshCw size={16} className={paused ? 'motion-safe:animate-spin' : ''} />Actualizar
       </button>

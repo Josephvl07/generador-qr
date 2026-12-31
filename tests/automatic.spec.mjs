@@ -24,6 +24,10 @@ test('los tres niveles y la carga de un QR son las opciones principales en móvi
   await page.evaluate(async()=>document.fonts.ready)
   for (const width of [1280,390,360,320]) {
     await page.setViewportSize({width,height:840})
+    const links = page.getByRole('navigation',{name:'Principal'}).getByRole('link')
+    await expect(links).toHaveCount(4)
+    const tops = await links.evaluateAll(items=>items.map(item=>Math.round(item.getBoundingClientRect().top)))
+    expect(new Set(tops).size).toBe(1)
     await expect(page.getByRole('button',{name:'Subir QR y generar 20 imágenes'})).toBeInViewport()
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width)
     if (process.env.QR_PREVIEW) await page.screenshot({path:'.tmp/automatic-' + width + '.png', fullPage:true})

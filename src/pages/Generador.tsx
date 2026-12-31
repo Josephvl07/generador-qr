@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react'
-import { Check, CloudCheck, CloudOff, ImagePlus, Images, LoaderCircle, LogOut, ScanQrCode, Settings, ShieldCheck, X } from 'lucide-react'
+import { Check, Clapperboard, CloudCheck, CloudOff, ImagePlus, Images, LoaderCircle, LogOut, ScanQrCode, Settings, ShieldCheck, X } from 'lucide-react'
 import Biblioteca from './Biblioteca'
 import Portadas from './Portadas'
 import { coverFiles, coverIndex, syncCovers, eligible, type Cover } from '../lib/covers'
@@ -270,6 +270,7 @@ export default function Generador({ email, ownerId, themeToggle }: {
       <div className="studio-inner studio-bar">
         <nav aria-label="Principal">
           <a href="#generador" onClick={() => { if (!busy) setMode('auto') }} aria-current={!library && !preferences && !gallery ? 'page' : undefined}><ScanQrCode size={17} />Generador</a>
+          <a href="#portadas" aria-current={gallery ? 'page' : undefined}><Clapperboard size={17} />afterlive</a>
           <a href="#biblioteca" aria-current={library ? 'page' : undefined}><Images size={17} />Biblioteca</a>
           <a href="#ajustes" aria-current={preferences ? 'page' : undefined}><Settings size={17} />Ajustes</a>
         </nav>
@@ -284,7 +285,11 @@ export default function Generador({ email, ownerId, themeToggle }: {
       </div>
       {library && <Biblioteca ownerId={ownerId} revision={revision} onDeleted={batch.remove} />}
       {preferences && <Ajustes {...expressSettings} />}
-      {gallery && <Portadas ownerId={ownerId} covers={covers} loading={reading} error={coverError} refresh={refresh} busy={busy} />}
+      {gallery && <Portadas ownerId={ownerId} covers={covers} loading={reading} error={coverError} refresh={refresh} busy={busy}
+        onUseCovers={busy || (automatic && collection === 'afterlive') ? undefined : () => {
+          chooseCollection('afterlive')
+          setMode('auto')
+        }} />}
       <main className="studio-inner" hidden={library || preferences || gallery}>
         {automatic ? <>
           <AutomaticGenerator level={autoLevel} choose={chooseLevel} height={autoHeight} resize={setAutoHeight}

@@ -95,9 +95,10 @@ test('galería privada en móvil, selección entre páginas, restaurar y retirar
     await page.getByLabel('Número de portada').fill('#'+number)
     await click('Ir')
   }
-  const gallery = ()=>page.getByRole('link',{name:'Elegir portadas'}).click()
+  const gallery = ()=>page.getByRole('navigation',{name:'Principal'}).getByRole('link',{name:'afterlive',exact:true}).click()
   const back = ()=>page.getByRole('link',{name:'Volver al generador'}).click()
   await gallery()
+  await expect(page.getByRole('link',{name:'afterlive',exact:true})).toHaveAttribute('aria-current','page')
   await expect(button(page,'Todas')).toContainText('2626')
   await expect(page.locator('.cover-card img')).toHaveCount(24)
   expect(traffic.downloads.length).toBeLessThanOrEqual(25)
@@ -218,6 +219,10 @@ test('Paisajes genera 20 imágenes solo con las fotografías de paisajes y cielo
   await button(page, 'Paisajes').click()
   await expect(button(page, 'Paisajes')).toHaveAttribute('aria-pressed', 'true')
   await expect(button(page, 'afterlive')).toHaveAttribute('aria-pressed', 'false')
+  await page.getByRole('link',{name:'afterlive',exact:true}).click()
+  await page.getByRole('link',{name:'Usar en el generador'}).click()
+  await expect(button(page,'afterlive')).toHaveAttribute('aria-pressed','true')
+  await button(page,'Paisajes').click()
   await upload(page)
   const rows = await results(page, 20)
   const allowed = await page.evaluate(async () => {

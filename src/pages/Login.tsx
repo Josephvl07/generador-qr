@@ -52,6 +52,7 @@ export function Login({ checking, message, invited, expired, onConfigured }: Log
         : sent ? 'Si tu cuenta está autorizada, recibirás un correo de Supabase. Abre el enlace más reciente en este equipo y guarda tu contraseña.'
         : requesting ? (expired ? 'El enlace ya se usó, venció o es inválido. Escribe tu correo para recibir uno nuevo.'
           : 'Escribe el correo de tu invitación. Te enviaremos un enlace para crear o cambiar tu contraseña.')
+        : location.hash === '#portadas' ? 'Inicia sesión para ver tus portadas de afterlive.'
         : 'Inicia sesión para acceder al generador.'}</p>
 
       {!sent && <form onSubmit={submit} onChange={() => setError(undefined)} aria-busy={busy}>

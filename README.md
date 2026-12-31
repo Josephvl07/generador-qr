@@ -23,7 +23,7 @@ En **Más opciones** puedes elegir el formato vertical o añadir una referencia 
 
 ### Selección de fondos
 
-**afterlive** es la opción inicial. En **Elegir portadas** puedes recorrer la galería privada de 24 en 24 o ir directamente al número de una portada. El navegador recuerda la colección que prefieras. **Paisajes** combina solo paisajes y cielos.
+Abre **afterlive** desde el menú principal o entra directamente en [la galería privada](https://qr.pecesito67.com/portadas/). También puedes pulsar **Elegir portadas** en el generador. Recorre las fotos de 24 en 24 o ve directamente al número de una portada. El navegador recuerda la colección que prefieras. **Paisajes** combina solo paisajes y cielos.
 
 - Marca portadas, incluso en páginas distintas, y pulsa **Añadir a mi selección**. Mientras haya elegidas solo se usarán esas. Cuando quites la última de la selección se volverán a usar todas las disponibles.
 - **Enviar a papelera** las aparta del generador. Desde **Papelera** puedes restaurarlas o confirmar **Eliminar definitivamente**. Se conserva el identificador de baja para impedir que se reincorporen. Tus PNG ya generados y los originales de AfterliveHub se conservan.

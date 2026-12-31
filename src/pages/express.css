@@ -76,9 +76,6 @@
   .usage-scale { display: block; background: var(--line); height: .35rem; border-radius: 1rem; }
   .usage-scale > span { display: block; height: 100%; background: var(--color-accent); border-radius: inherit; }
   @media (max-width: 46rem) {
-    .studio-bar nav { display: grid; grid-template-columns: auto auto auto; gap: .15rem; }
-    .studio-bar a { padding-inline: .15rem; gap: .25rem; }
-    .studio-bar a svg { flex: none; }
     .usage-breakdown { grid-template-columns: minmax(0, 1fr); }
     .preferences-panel { padding: 1.125rem; }
     .preference { align-items: flex-start; gap: .75rem; }
@@ -86,7 +83,7 @@
     .asset-actions select { font-size: 1rem; }
   }
   @media (max-width: 24rem) {
-    .studio-bar nav a > svg, .usage-panel summary span { display: none; }
+    .usage-panel summary span { display: none; }
     .asset-actions > :is(button, select) { flex-basis: 100%; }
   }
 }
