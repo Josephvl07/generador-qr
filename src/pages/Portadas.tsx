@@ -14,7 +14,8 @@ type Props = {
   refresh: () => Promise<void>
   busy: boolean
   onUseCovers?: () => void
-  returnDesigner?: boolean
+  /** Pestaña desde la que se abrió la galería. */
+  back?: string
   onChooseCover?: (cover: Cover) => void
 }
 
@@ -57,7 +58,7 @@ export default function Portadas(props: Props) {
   return <Gallery key={props.ownerId} {...props} />
 }
 
-function Gallery({ ownerId, covers, loading, error, refresh, busy, onUseCovers, onChooseCover, returnDesigner }: Props) {
+function Gallery({ ownerId, covers, loading, error, refresh, busy, onUseCovers, onChooseCover, back = '#generador' }: Props) {
   const [filter, setFilter] = useState<Filter>('all')
   const [page, setPage] = useState(0)
   const [marked, setMarked] = useState<Set<string>>(new Set())
@@ -177,7 +178,8 @@ function Gallery({ ownerId, covers, loading, error, refresh, busy, onUseCovers, 
 
   return <main className="studio-inner covers">
     <div className="cover-links">
-      <a href={returnDesigner?'#disenador':'#generador'} onClick={onUseCovers}><ArrowLeft size={17} />{returnDesigner ? 'Volver al diseñador' : onUseCovers ? 'Usar en el generador' : 'Volver al generador'}</a>
+      <a href={back} onClick={onUseCovers}><ArrowLeft size={17} />{back === '#disenador' ? 'Volver al diseñador' : back === '#v2' ? 'Volver a V2'
+        : onUseCovers ? 'Usar en el generador' : 'Volver al generador'}</a>
       <button type="button" onClick={() => { retry(); void update() }} disabled={paused || !online}>
         <RefreshCw size={16} className={paused ? 'motion-safe:animate-spin' : ''} />Actualizar
       </button>

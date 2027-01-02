@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Check, ChevronDown, CircleCheck, Clock3, Download, Image as Photo, ListOrdered, LoaderCircle, PackageOpen, Share2 } from 'lucide-react'
 import { cloudImage, type CloudRow } from '../lib/cloud'
 import { canSharePng, downloadPng, isMobile, savePng } from '../lib/download'
+import { levelName } from '../lib/v2/key'
 import { usePublicationQueue, type QueueItem, type QueueSession, type QueueSnapshot } from '../lib/queue'
 import { categoryName } from './BackgroundLibrary'
 import { useBlobUrl } from './Preview'
@@ -67,7 +68,7 @@ function Recommendation({ data, queue, preview }: { data: QueueSnapshot; queue: 
           <strong className="truncate" title={row.background_name}>{row.background_name}</strong>
           <p>{category(row.categoria)}</p>
           <div className="library-badges">
-            <span>{row.level}</span>
+            <span>{levelName(row)}</span>
             <span className={row.scan_ok ? 'readable' : 'warning'}>{row.scan_ok ? 'Legible' : 'Falló'}</span>
             {row.low_diversity && <span className="warning">Baja diversidad</span>}
           </div>
@@ -77,7 +78,7 @@ function Recommendation({ data, queue, preview }: { data: QueueSnapshot; queue: 
       {data.upcoming.length > 0 && <div className="queue-upcoming">
         <span>Después</span>
         {data.upcoming.map(item => <button key={item.id} type="button" onClick={() => preview(item)}
-          title={category(item.categoria) + ' · ' + item.level} aria-label={'Ampliar ' + item.background_name}>
+          title={category(item.categoria) + ' · ' + levelName(item)} aria-label={'Ampliar ' + item.background_name}>
           <QueuePhoto row={item} />
         </button>)}
       </div>}
@@ -184,7 +185,7 @@ function Session({ session, queue }: { session: QueueSession; queue: Queue }) {
           <QueuePhoto key={first.row.id} row={first.row} />
           <div>
             <strong>{first.filename}</strong>
-            <p>{category(first.row.categoria)} · {first.row.level}</p>
+            <p>{category(first.row.categoria)} · {levelName(first.row)}</p>
             <div className="library-badges">
               <span className={first.row.scan_ok ? 'readable' : 'warning'}>{first.row.scan_ok ? 'Legible' : 'Falló'}</span>
               {first.row.low_diversity && <span className="warning">Baja diversidad</span>}

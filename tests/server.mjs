@@ -55,6 +55,9 @@ function seed(library, count) {
   }
 }
 
+// Lo que la Biblioteca añade al filtrar por un nivel del Original.
+const NOT_V2 = '(params_key.is.null,params_key.not.like.v2.*)'
+
 function filterRows(library, params) {
   const owner = params.get('owner_id')
   const level = params.get('level')
@@ -62,14 +65,21 @@ function filterRows(library, params) {
   const id = params.get('id')
   const dates = params.getAll('created_at')
   const offset = Number(params.get('offset') ?? 0)
-  const cursor = params.get('or')?.replaceAll('"', '').match(
+  const recipe = params.get('params_key')
+  const conditions = params.getAll('or')
+  const original = conditions.includes(NOT_V2)
+  const cursors = conditions.filter(value => value !== NOT_V2).map(value => value.replaceAll('"', '').match(
     /^\(created_at\.lt\.([^,]+),and\(created_at\.eq\.([^,]+),id\.lt\.([^)]+)\)\)$/,
-  )
-  if (params.has('or') && !cursor) throw new Error('Cursor de paginación incorrecto.')
+  ))
+  if (cursors.length > 1 || cursors.includes(null)) throw new Error('Cursor de paginación incorrecto.')
+  if (recipe && !/^like\.v2\.[les]%$/.test(recipe)) throw new Error('Filtro de nivel incorrecto.')
+  const [cursor] = cursors
   return sortedRows(library).filter(row => {
     if (owner && owner !== 'eq.' + row.owner_id) return false
     if (id && (id.startsWith('in.(') ? !id.slice(4,-1).split(',').includes(row.id) : id !== 'eq.' + row.id)) return false
     if (level && level !== 'eq.' + row.level) return false
+    if (recipe && !row.params_key?.startsWith(recipe.slice(5, -1))) return false
+    if (original && row.params_key?.startsWith('v2.')) return false
     if (legacy && legacy !== 'eq.' + !!row.qr_legacy) return false
     const time = Date.parse(row.created_at)
     for (const date of dates) {

@@ -90,12 +90,17 @@ export function useBatch(ownerId: string) {
       setError(error instanceof CoverError ? error.message : 'No se pudo consultar el historial de fondos. Revisa la conexión y la configuración de Supabase.')
     })
   }
+  /** Una imagen creada fuera del lote, ya guardada en el dispositivo. */
+  function add(item: LocalVariant) {
+    setItems(previous => [item, ...previous])
+    setBatchId(item.batchId)
+  }
   function remove(id: string) {
     const remaining = items.filter(item => item.id !== id)
     setItems(previous => previous.filter(item => item.id !== id))
     if (!remaining.some(item => item.batchId === batchId)) setBatchId(remaining[0]?.batchId ?? '')
   }
-  return { ready, error, running, progress, items, start, batchId, setBatchId, uploads, remove }
+  return { ready, error, running, progress, items, start, batchId, setBatchId, uploads, add, remove }
 }
 
 export type BatchState = ReturnType<typeof useBatch>

@@ -14,18 +14,18 @@ async function withBitmap<T>(file: File, use: (image: ImageBitmap) => T) {
 
 type Photo = Asset & { file:File; preview:ImageBitmap }
 type Source = Pick<HistoryRow, 'asset_id' | 'categoria'>
-const afterlive = (a: Source) => a.categoria === 'afterlive' && !!a.asset_id?.startsWith('afterlive-')
+export const afterlive = (a: Source) => a.categoria === 'afterlive' && !!a.asset_id?.startsWith('afterlive-')
 
-function least(photos: Photo[], metric: (photo: Photo) => number) {
+function least<T>(photos: T[], metric: (photo: T) => number) {
   const min = Math.min(...photos.map(metric))
   return photos.filter(photo => metric(photo) === min)
 }
 
 // Agotar cada vuelta de la colección antes de repetir una imagen. Si todas
 // las opciones de esa vuelta descansan, rotar primero las de menor racha.
-function rotation(photos: Photo[], counts: Map<string, number>, previous: Map<string, Usage>, limit: number) {
+export function rotation<T extends Asset>(photos: T[], counts: Map<string, number>, previous: Map<string, Usage>, limit: number) {
   const pool = least(photos, p => counts.get(p.asset_id) ?? 0)
-  const streak = (p: Photo) => previous.get(p.asset_id)?.consecutive ?? 0
+  const streak = (p: T) => previous.get(p.asset_id)?.consecutive ?? 0
   const available = pool.filter(p => streak(p) < limit)
   const rested = available.length ? available : least(pool, streak)
   // La aptitud desempata entre las portadas menos usadas.

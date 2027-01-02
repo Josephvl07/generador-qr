@@ -135,7 +135,10 @@ export async function listPage(ownerId: string, filter: LibraryFilter, after?: C
   let query = client.from('generations').select('*').eq('owner_id', ownerId)
     .not('storage_path', 'is', null).order('created_at', { ascending: false })
     .order('id', { ascending: false }).limit(20)
-  if (filter.level) query = query.eq('level', filter.level as Generation['level'])
+  // Los niveles de V2 no existen en la base de datos: se reconocen por el principio de su receta.
+  if (filter.level.startsWith('v2.')) query = query.like('params_key', filter.level + '%')
+  else if (filter.level) query = query.eq('level', filter.level as Generation['level'])
+    .or('params_key.is.null,params_key.not.like.v2.*')
   if (filter.date) {
     const start = new Date(filter.date + 'T00:00:00')
     const end = new Date(start)

@@ -9,9 +9,11 @@ import { categoryName } from '../components/BackgroundLibrary'
 import { cloudImage, deleteImage, listPage, type CloudRow, type LibraryFilter } from '../lib/cloud'
 import { canSharePng, downloadPng, isMobile, pngFile, savePng } from '../lib/download'
 import { LEVELS } from '../lib/variants'
+import { CAMOUFLAGE_NAMES, levelName } from '../lib/v2/key'
+import { AdjustButton, type Adjust } from '../components/v2/AdjustButton'
 import './biblioteca.css'
 
-type LibraryProps = { ownerId: string; revision: number; onDeleted: (id: string) => void }
+type LibraryProps = { ownerId: string; revision: number; onDeleted: (id: string) => void; adjust: Adjust }
 const emptyFilter: LibraryFilter = { date: '', level: '' }
 const shortDate = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', year: 'numeric' })
 const fullDate = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short' })
@@ -61,7 +63,7 @@ function useGallery(ownerId: string, filter: LibraryFilter, revision: number) {
 function Badges({ row }: { row: CloudRow }) {
   return (
     <span className="library-badges">
-      <span>{row.level}</span>
+      <span>{levelName(row)}</span>
       <span className={row.scan_ok ? 'readable' : 'warning'}>
         {row.scan_ok ? <Check size={13} aria-hidden="true" /> : <X size={13} aria-hidden="true" />}
         {row.scan_ok ? 'Legible' : 'Falló'}
@@ -122,7 +124,7 @@ function Modal({ close, locked, children }: { close: () => void; locked: boolean
   )
 }
 
-function Detail({ row, close, removed }: { row: CloudRow; close: () => void; removed: () => void }) {
+function Detail({ row, adjust, close, removed }: { row: CloudRow; adjust: Adjust; close: () => void; removed: () => void }) {
   const [file, setFile] = useState<File>()
   const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
@@ -203,6 +205,7 @@ function Detail({ row, close, removed }: { row: CloudRow; close: () => void; rem
                 onClick={() => { setConfirm(true); setError('') }}>
                 <Trash2 size={17} aria-hidden="true" />Borrar
               </button>
+              <AdjustButton item={row} png={file} adjust={adjust} disabled={busy} close={close} />
             </div>
           )}
           {error && <p className="alert" role="alert">{error}</p>}
@@ -288,7 +291,7 @@ function DownloadAll({ ownerId, filter, close }: { ownerId: string; filter: Libr
   )
 }
 
-export default function Biblioteca({ ownerId, revision, onDeleted }: LibraryProps) {
+export default function Biblioteca({ ownerId, revision, onDeleted, adjust }: LibraryProps) {
   const [filter, setFilter] = useState(emptyFilter)
   const [selected, setSelected] = useState<CloudRow>()
   const [downloading, setDownloading] = useState(false)
@@ -317,6 +320,7 @@ export default function Biblioteca({ ownerId, revision, onDeleted }: LibraryProp
           <select value={filter.level} onChange={e => setFilter({ ...filter, level: e.target.value })}>
             <option value="">Todos los niveles</option>
             {Object.keys(LEVELS).map(level => <option key={level}>{level}</option>)}
+            {Object.entries(CAMOUFLAGE_NAMES).map(([level, name]) => <option key={level} value={'v2.' + level[0]}>V2 · {name}</option>)}
           </select>
         </label>
         {filtered && <button type="button" className="library-link" onClick={() => setFilter(emptyFilter)}>
@@ -337,7 +341,7 @@ export default function Biblioteca({ ownerId, revision, onDeleted }: LibraryProp
           <p>{filtered ? 'Prueba otra fecha o nivel.' : 'Las imágenes de tus lotes aparecerán aquí cuando se suban a la nube.'}</p>
         </div>}
       </div>
-      {selected && <Detail row={selected} close={() => setSelected(undefined)} removed={() => {
+      {selected && <Detail row={selected} adjust={adjust} close={() => setSelected(undefined)} removed={() => {
         setRows(items => items.filter(item => item.id !== selected.id))
         setDeletions(value => value + 1)
         setSelected(undefined)

@@ -10,7 +10,7 @@ const offline: Plugin = {
   generateBundle(_, bundle) {
     const html = bundle['index.html']
     if (html?.type !== 'asset') throw new Error('Falta el HTML de entrada de Generador QR.')
-    const routes = ['generador', 'portadas', 'disenador']
+    const routes = ['generador', 'v2', 'portadas', 'disenador']
     for (const route of routes) {
       this.emitFile({ type:'asset', fileName:route+'/index.html', source:html.source })
     }

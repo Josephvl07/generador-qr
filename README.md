@@ -14,7 +14,7 @@ La interfaz sigue el tema del sistema hasta que elijas **Modo oscuro** o **Modo 
 
 Si Chrome muestra la pantalla antigua de 15 PNG, abre [el generador actualizado](https://qr.pecesito67.com/generador/) con conexión. Esta ruta evita la copia antigua de la página principal. También puedes pulsar **Ctrl + Mayús + R** en escritorio cuando no haya un lote en curso. Se conservan la sesión, las preferencias y los archivos locales.
 
-**Generador → Original** abre en automático. Basta con el QR original en PNG de al menos 300 × 300 px. La pestaña **Diseñador QR** es independiente. Ambas versiones usan la misma Biblioteca privada.
+**Generador → Original** abre en automático. Basta con el QR original en PNG de al menos 300 × 300 px. La pestaña **V2** camufla el código con la luz y los colores de la portada, y **Diseñador QR** es independiente. Las tres usan la misma Biblioteca privada.
 
 1. Elige el camuflaje. **Conservador** prioriza la visibilidad, **Medio** equilibra visibilidad y mezcla con el fondo, **Agresivo** integra la tinta en la foto y **Extreme** aumenta la transparencia. El nivel inicial es Medio y el navegador recuerda el último elegido para esa cuenta.
 2. Pulsa **Subir QR y generar 20** o arrastra el PNG para generar en cuanto se valide. Con **Mis QR → Usar QR** puedes seleccionar un archivo guardado, revisar las portadas y pulsar **Generar 20 imágenes**.
@@ -25,11 +25,23 @@ En **Más opciones** puedes elegir el formato vertical o añadir una referencia 
 
 ### Mis QR
 
-Al importar un PNG en Original, Prueba individual, Usar mis fotos o Diseñador QR → Desde imagen, se conserva una copia exacta del archivo con su nombre. Incluye los metadatos originales si los había. La limpieza de metadatos sigue aplicándose a las exportaciones. Los archivos idénticos se guardan una sola vez. Pulsa el lápiz para cambiar el nombre. **Quitar QR** despeja el generador y conserva la copia privada.
+Al importar un PNG en Original, V2, Prueba individual, Usar mis fotos o Diseñador QR → Desde imagen, se conserva una copia exacta del archivo con su nombre. Incluye los metadatos originales si los había. La limpieza de metadatos sigue aplicándose a las exportaciones. Los archivos idénticos se guardan una sola vez. Pulsa el lápiz para cambiar el nombre. **Quitar QR** despeja el generador y conserva la copia privada.
 
 Sin conexión, los originales quedan en IndexedDB para sincronizarse cuando regrese la red. En un segundo dispositivo abre **Mis QR** con conexión para descargar los archivos que quieras reutilizar. Si dos archivos tienen el mismo nombre, la miniatura y el identificador corto permiten distinguirlos.
 
 Al entrar en tu cuenta con conexión, el navegador intenta recuperar los códigos anteriores a la migración. Prueba primero las miniaturas y después los PNG privados, agrupados por lote. Reconstruye un QR clásico de nivel H y comprueba sus bytes sin abrir el enlace. Estos archivos llevan el nombre **Recuperado**. Si no queda una composición legible, si los datos no caben con nivel H o si quieres el aspecto original, vuelve a importar el PNG. La recuperación puede continuar con el diálogo cerrado y se reanuda al volver a abrirlo.
+
+### V2
+
+Abre [V2](https://qr.pecesito67.com/v2/), sube tu QR y recorre las portadas con las flechas. No se pone ninguna capa encima de la foto: cada módulo la aclara o la oscurece, así que conserva sus colores y su textura. La vista previa es la imagen final, píxel a píxel.
+
+- **Mover el código.** Arrástralo o tira de su esquina para cambiar el tamaño. En un móvil, tócalo antes. **Otra propuesta** cambia el encuadre y **Cambiar de sitio** busca otra zona de la misma foto. En **Ajustes finos** están el giro, las esquinas y el encuadre de la portada.
+- **Camuflaje.** **Al límite** usa el contraste justo para que se lea. **Equilibrado** resiste mejor la poca luz y el movimiento. **Seguro** se nota más y sirve para imprimir o ver de lejos.
+- **Lectura.** Cada imagen se lee a 250 y a 200 px de ancho, por separado, y se comprueba que el contenido sea el mismo. **Ver cómo se lee en pequeño** enseña las dos pruebas.
+- **Generar 20 imágenes** aplica ese aspecto a las portadas elegidas y busca el mejor sitio en cada una. **Guardar solo esta imagen** guarda la de la vista previa.
+- En la Biblioteca, estas imágenes llevan el nombre de su camuflaje, por ejemplo **V2 · Al límite**, y se pueden filtrar por él. Al abrir una, **Ajustar en V2** recupera su portada, su QR y sus ajustes para retocarla. La original se conserva.
+
+V2 vuelve a dibujar el QR: lleva el mismo contenido que el PNG importado, pero no su dibujo ni su logo. El motor y sus medidas se explican en [docs/motor-v2.md](docs/motor-v2.md).
 
 ### Diseñador QR
 
@@ -43,9 +55,9 @@ Elige Clásico, Redondeado, Puntos, Diamante, Gradiente o Combo. **Colores, esqu
 
 ### Selección de fondos
 
-Las tandas automáticas de Original y Diseñador usan solo las portadas de afterlive. Abre **afterlive** desde el menú principal o entra directamente en [la galería privada](https://qr.pecesito67.com/portadas/). También puedes pulsar **Elegir portadas** en el generador. Recorre las fotos de 24 en 24 o ve directamente al número de una portada.
+Las tandas automáticas de Original, V2 y Diseñador usan solo las portadas de afterlive. Abre **afterlive** desde el menú principal o entra directamente en [la galería privada](https://qr.pecesito67.com/portadas/). También puedes pulsar **Elegir portadas** en el generador. Recorre las fotos de 24 en 24 o ve directamente al número de una portada.
 
-- Para elegir solo las portadas de una tanda, pulsa **Agregar portada**, escribe una cantidad de 1 a 20 y combina **Favoritas**, **Elegidas** y **Biblioteca**. Revisa **Lote** y confirma con **Usar portadas**. Las 20 imágenes se reparten entre las elegidas, con una diferencia máxima de una imagen. Esta selección es temporal y compartida por Original y Diseñador.
+- Para elegir solo las portadas de una tanda, pulsa **Agregar portada**, escribe una cantidad de 1 a 20 y combina **Favoritas**, **Elegidas** y **Biblioteca**. Revisa **Lote** y confirma con **Usar portadas**. Las 20 imágenes se reparten entre las elegidas, con una diferencia máxima de una imagen. Esta selección es temporal y compartida por las tres pestañas.
 - Marca portadas, incluso en páginas distintas, y pulsa **Añadir a mi selección**. Mientras haya elegidas solo se usarán esas. Cuando quites la última de la selección se volverán a usar todas las disponibles.
 - En **Elegidas**, marca una o más fotos y pulsa **Añadir a favoritas**. Puedes consultar la pestaña **Favoritas** y generar con **Solo favoritas**. Quitar la estrella conserva la elección. Sacar la foto de Elegidas o enviarla a la papelera quita la estrella.
 - **Portada individual** abre la galería. **Usar portada** fija esa foto para las 20 composiciones sin modificar tus listas. Para volver a rotar las fotos, pulsa **Elegidas** o **Todas** en el generador.

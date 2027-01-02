@@ -54,6 +54,7 @@ export function Login({ checking, message, invited, expired, onConfigured }: Log
           : 'Escribe el correo de tu invitación. Te enviaremos un enlace para crear o cambiar tu contraseña.')
         : location.hash === '#portadas' ? 'Inicia sesión para ver tus portadas de afterlive.'
         : location.hash === '#disenador' ? 'Inicia sesión para abrir el Diseñador QR.'
+        : location.hash === '#v2' ? 'Inicia sesión para abrir V2.'
         : 'Inicia sesión para acceder al generador.'}</p>
 
       {!sent && <form onSubmit={submit} onChange={() => setError(undefined)} aria-busy={busy}>

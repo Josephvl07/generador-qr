@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ImagePlus, Images, LoaderCircle, QrCode, RefreshCw, ScanLine, SlidersHorizontal, Upload, X, Zap } from 'lucide-react'
+import { Check, ChevronDown, ImagePlus, LoaderCircle, QrCode, RefreshCw, ScanLine, SlidersHorizontal, Upload, X, Zap } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { BatchState } from '../lib/useBatch'
 import { LEVELS, type Level, type Height } from '../lib/variants'
@@ -19,11 +19,7 @@ const examples: Record<Level, { caption: string; detail: string }> = {
 type Props = {
   savedQr:ReactNode
   coverOptions:ReactNode
-  individual?:number
-  favorites:boolean
-  coverCount: number
-  selected: boolean
-  reading: boolean
+  coverCount:ReactNode
   preview?: string
   level: Level
   choose: (level: Level) => void
@@ -44,7 +40,7 @@ type Props = {
 }
 
 export function AutomaticGenerator({ level, choose, height, resize, qr, loading, busy, addQr, savedQr,
-  coverCount, selected, reading, preview, coverOptions, individual, favorites,
+  coverCount, preview, coverOptions,
   removeQr, repeat, manual, single, batch, started, hasReference, children }: Props) {
   const url = useBlobUrl(qr)
   const { running, ready, progress } = batch
@@ -53,11 +49,7 @@ export function AutomaticGenerator({ level, choose, height, resize, qr, loading,
     <section className="automatic" aria-labelledby="auto-title">
       <div className="auto-heading">
         <h1 id="auto-title">Genera {AUTOMATIC_COUNT} imágenes <span>con tu QR</span></h1>
-        <div className="cover-count">
-          <span>{reading && !coverCount ? 'Cargando portadas…' : individual ? 'Portada #'+individual
-            : coverCount + (coverCount===1 ? ' portada' : ' portadas') + (favorites ? (coverCount===1?' favorita':' favoritas') : selected ? (coverCount===1 ? ' elegida' : ' elegidas') : ' disponibles')}</span>
-          <a href="#portadas"><Images size={16} aria-hidden="true" />Elegir portadas</a>
-        </div>
+        {coverCount}
       </div>
       {coverOptions}
       <div className="auto-workspace">

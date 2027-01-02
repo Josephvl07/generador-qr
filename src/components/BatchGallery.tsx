@@ -6,6 +6,8 @@ import { localPng } from '../lib/batch-store'
 import { isMobile, savePng } from '../lib/download'
 import { useBlobUrl } from './Preview'
 import { STYLE_LABELS } from '../lib/designer-store'
+import { STYLE_NAMES, levelName, unpack } from '../lib/v2/key'
+import { AdjustButton, type Adjust } from './v2/AdjustButton'
 
 function distance(item: LocalVariant) {
   return item.min_hamming_distance === null ? 'Primera imagen' : item.min_hamming_distance + ' bits'
@@ -21,7 +23,7 @@ function Tile({ item, simple, open }: { item: LocalVariant; simple: boolean; ope
         <span className={item.scan_ok ? 'scan-pass' : 'scan-fail'}>{item.scan_ok ? '✓ Legible' : simple ? 'Revisar QR' : '✗ Falló'}</span>
       </span>
       {!simple && <span className="tile-badges">
-        <span>{item.level}</span>
+        <span>{levelName(item)}</span>
         <span title="Distancia mínima frente a las variantes anteriores">{distance(item)}</span>
         {item.low_diversity && <span className="low">Baja diversidad</span>}
       </span>}
@@ -30,19 +32,23 @@ function Tile({ item, simple, open }: { item: LocalVariant; simple: boolean; ope
 }
 
 function TechnicalDetails({ item }: { item: LocalVariant }) {
+  const recipe = unpack(item.params_key)
   return (
     <dl>
       <div><dt>Lectura a 250 / 200 px</dt><dd>{item.scan250 ? 'Sí' : 'No'} / {item.scan200 ? 'Sí' : 'No'}</dd></div>
       <div><dt>Distancia mínima</dt><dd>{distance(item)}</dd></div>
       <div><dt>Tamaño del QR</dt><dd>{item.qrSize} px · {(item.qrSize / item.width * 100).toFixed(1)} %</dd></div>
-      <div><dt>Fusión · luminancia</dt><dd>{item.blend} · {item.luminance.toFixed(1)}</dd></div>
+      {recipe ? <div><dt>Estilo</dt><dd>{STYLE_NAMES[recipe.style]}</dd></div>
+        : <div><dt>Fusión · luminancia</dt><dd>{item.blend} · {item.luminance?.toFixed(1)}</dd></div>}
       <div><dt>Semilla</dt><dd>{item.seed}</dd></div>
       <div><dt>Formato</dt><dd>{item.width} × {item.height} px</dd></div>
     </dl>
   )
 }
 
-function Detail({ item, simple, ownerId, close }: { item: LocalVariant; simple: boolean; ownerId: string; close: () => void }) {
+function Detail({ item, simple, ownerId, adjust, close }: {
+  item: LocalVariant; simple: boolean; ownerId: string; adjust: Adjust; close: () => void
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [png, setPng] = useState<Blob>()
   const [error, setError] = useState(false)
@@ -59,7 +65,7 @@ function Detail({ item, simple, ownerId, close }: { item: LocalVariant; simple: 
       onClick={event => { if (event.target === event.currentTarget) close() }}>
       <div>
         <div className="section-heading">
-          <h2 id="variant-title">{simple ? 'Imagen' : 'Variante'} {item.index} · {item.level}</h2>
+          <h2 id="variant-title">{simple ? 'Imagen' : 'Variante'} {item.index} · {levelName(item)}</h2>
           <button type="button" aria-label="Cerrar vista" onClick={close}><X size={22} /></button>
         </div>
         {error && <p role="alert">No se pudo recuperar el PNG local.</p>}
@@ -73,6 +79,7 @@ function Detail({ item, simple, ownerId, close }: { item: LocalVariant; simple: 
         }}>
           <Download size={18} aria-hidden="true" />Descargar PNG
         </a>}
+        <AdjustButton item={item} png={png} adjust={adjust} close={close} />
         {simple && <details>
           <summary>Detalles técnicos</summary>
           <TechnicalDetails item={item} />
@@ -82,7 +89,7 @@ function Detail({ item, simple, ownerId, close }: { item: LocalVariant; simple: 
   )
 }
 
-export function BatchGallery({ batch, ownerId, simple }: { batch: BatchState; ownerId: string; simple: boolean }) {
+export function BatchGallery({ batch, ownerId, simple, adjust }: { batch: BatchState; ownerId: string; simple: boolean; adjust: Adjust }) {
   const [focused, setFocused] = useState<LocalVariant>()
   const groups = new Map<string, LocalVariant[]>()
   for (const item of batch.items) {
@@ -111,7 +118,7 @@ export function BatchGallery({ batch, ownerId, simple }: { batch: BatchState; ow
       <div className="variant-grid">
         {current.map(item => <Tile key={item.id} item={item} simple={simple} open={() => setFocused(item)} />)}
       </div>
-      {focused && <Detail item={focused} simple={simple} ownerId={ownerId} close={() => setFocused(undefined)} />}
+      {focused && <Detail item={focused} simple={simple} ownerId={ownerId} adjust={adjust} close={() => setFocused(undefined)} />}
     </section>
   )
 }

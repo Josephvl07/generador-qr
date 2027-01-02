@@ -25,7 +25,7 @@ export function connect(worker: Worker): Engine {
     worker.postMessage({ id: last, call: name, args } satisfies Request, { transfer: args.filter(arg => arg instanceof ImageBitmap) })
   })
   return {
-    open: call('open'), suggest: call('suggest'), places: call('places'),
+    read: call('read'), open: call('open'), suggest: call('suggest'), places: call('places'),
     original: call('original'), preview: call('preview'), output: call('output'),
   } as Engine
 }

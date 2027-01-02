@@ -1,5 +1,7 @@
 import type { Blend, Level, Height } from '../lib/variants'
 import type { DesignOptions, QrStyle } from '../lib/qr-design'
+import type { Style } from '../lib/v2/light'
+import type { Camouflage } from '../lib/v2/recipe'
 
 export type DesignerJob = {url:string; name:string; style:QrStyle; options:DesignOptions; rotate:boolean}
 export type StylePreferences = { favorites:QrStyle[]; excluded:QrStyle[] }
@@ -50,6 +52,8 @@ export type BatchJob = BatchSettings & {
   backgrounds: File[]
   qr: File
   design?: DesignerJob
+  /** Con este campo, la tanda la compone el motor V2. */
+  v2?: { payload: Uint8Array; level: Camouflage; style: Style; round: number }
   reference?: File
   seed: number
   express?: {
@@ -74,9 +78,10 @@ export type LocalVariant = Generation & {
   qrSize: number
   qrAngle: number
   center: [number, number]
-  blend: Blend
-  opacity: number
-  luminance: number
+  // Solo en el Original y el Diseñador. V2 no mezcla capas.
+  blend?: Blend
+  opacity?: number
+  luminance?: number
 }
 
 export type WorkerEvent =

@@ -4,6 +4,8 @@ import { cacheAsset, cached } from './batch-store'
 import { check, clientFor } from './cloud'
 import { cleanPng } from './clean'
 import { storeQr } from './saved-qr'
+import { readPayload } from './v2/payload'
+import { flatten } from './v2/render'
 
 type Source = {id:string; batch_id?:string|null; created_at:string; storage_path:string; scan_ok:boolean}
 
@@ -31,7 +33,7 @@ async function decode(blob:Blob) {
 }
 
 // Solo se reconstruyen los bytes leídos, sin visitar enlaces ni registrar el contenido en texto.
-async function rebuild(bytes:number[], source:Source) {
+async function rebuild(bytes:number[], source:Pick<Source,'id'|'created_at'>) {
   const matrix = qrcode(0,'H')
   matrix.addData(String.fromCharCode(...bytes),'Byte')
   matrix.make()
@@ -49,6 +51,12 @@ async function rebuild(bytes:number[], source:Source) {
   if (check?.length!==bytes.length || check.some((value,i)=>bytes[i]!==value)) return
   const png = await cleanPng(await canvas.convertToBlob({type:'image/png'}))
   return new File([png],'Recuperado '+source.created_at.slice(0,10)+' · '+source.id.slice(0,5)+'.png',{type:'image/png'})
+}
+
+/** El QR de una imagen de V2, otra vez en limpio, para volver a componerla. */
+export async function cleanQr(png:Blob, source:Pick<Source,'id'|'created_at'>) {
+  const bytes = readPayload(flatten(await createImageBitmap(png)))
+  return bytes && rebuild(Array.from(bytes),source)
 }
 
 async function legacySources(owner:string) {

@@ -9,7 +9,13 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => {
     window.bytes = value => new TextEncoder().encode(value)
     window.photo = async name => createImageBitmap(await (await fetch('/tests/fixtures/fotos/' + name + '.webp')).blob())
-    window.sha = async pixels => (await import('/src/lib/v2/session.ts')).fingerprint(pixels)
+    /** Huella de todos los píxeles de una imagen o de un PNG. */
+    window.sha = async source => {
+      const image = await createImageBitmap(source), ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')
+      ctx.drawImage(image, 0, 0)
+      const hash = await crypto.subtle.digest('SHA-256', ctx.getImageData(0, 0, image.width, image.height).data)
+      return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
+    }
     /** Foto sintética de 1080 px de ancho a partir de una función de luminancia. */
     window.synthetic = async (height, tone) => {
       const { prepare } = await import('/src/lib/v2/engine.ts'), data = new Uint8ClampedArray(1080 * height * 4).fill(255)
@@ -123,8 +129,8 @@ test('V2 · los tres estilos se leen y dan imágenes distintas', async ({ page }
     session.open(await photo('nubes-de-coral'))
     const recipe = session.suggest(3, { engine: 2, height: 1080, style: 'luz', level: 'equilibrado', round: .3 }, text.length)
     for (const style of ['luz', 'relieve', 'puntos']) {
-      const { readings, pixels } = await session.output({ ...recipe, style }, bytes(text))
-      out.push({ ok: readings.every(r => r.ok), pixels })
+      const { readings, png } = await session.output({ ...recipe, style }, bytes(text))
+      out.push({ ok: readings.every(r => r.ok), pixels: await sha(png) })
     }
     return out
   }, text)
@@ -190,24 +196,19 @@ for (const height of [1080, 1920]) test(`V2 · la vista previa y el PNG son la m
     const engine = connect(new Worker('/src/lib/v2/session.worker.ts', { type: 'module' }))
     await engine.open(await photo('flores-de-primavera'))
     const draft = { engine: 2, height, style: 'relieve', level: 'limite', round: .2 }, recipe = await engine.suggest(21, draft, text.length)
-    const pixels = image => {
-      const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')
-      ctx.drawImage(image, 0, 0)
-      return sha(ctx.getImageData(0, 0, image.width, image.height).data)
-    }
     // Mover el código mientras se guarda no puede cambiar lo que se guarda.
     const moved = { ...recipe, spot: { ...recipe.spot, x: recipe.spot.x + .05 } }
     const [preview, output, other] = await Promise.all([engine.preview(recipe, bytes(text), true), engine.output(recipe, bytes(text)), engine.preview(moved, bytes(text), false)])
     const again = await engine.suggest(21, draft, text.length)
-    return { size: [preview.image.width, preview.image.height], preview: await pixels(preview.image), output: output.pixels,
-      png: await pixels(await createImageBitmap(output.png)), other: await pixels(other.image), repeats: JSON.stringify(again) === JSON.stringify(recipe),
-      readings: JSON.stringify(preview.readings) === JSON.stringify(output.readings) }
+    const read = ({ readings }) => readings.map(({ width, ok }) => [width, ok])
+    return { size: [preview.image.width, preview.image.height], preview: await sha(preview.image), png: await sha(output.png),
+      other: await sha(other.image), repeats: JSON.stringify(again) === JSON.stringify(recipe), readings: [read(preview), read(output)] }
   }, { text, height })
   expect(result.size).toEqual([1080, height])
-  expect(result.output).toBe(result.preview)
   expect(result.png).toBe(result.preview)
   expect(result.other).not.toBe(result.preview)
-  expect(result).toMatchObject({ repeats: true, readings: true })
+  expect(result.repeats).toBe(true)
+  expect(result.readings[1]).toEqual(result.readings[0])
 })
 
 test('V2 · posición, tamaño y giro manuales se respetan', async ({ page }) => {

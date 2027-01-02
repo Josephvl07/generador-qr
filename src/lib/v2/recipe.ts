@@ -44,6 +44,16 @@ export function smallestSide(length: number) {
   return clamp((17 + 4 * smallestVersion(length, 'M')) * MIN_MODULE / 200, SIDE.min, SIDE.max)
 }
 
+/**
+ * Precisión con la que se guarda una receta. Se redondea antes de componer: así, al abrirla otra vez,
+ * sale la misma imagen. Son décimas de píxel.
+ */
+const to = (value: number, steps: number) => Math.round(value * steps) / steps + 0
+export const tidyFrame = ({ zoom, x, y, mirror }: Frame): Frame => ({ zoom: to(zoom, 1000), x: to(x, 1000), y: to(y, 1000), mirror })
+export const tidySpot = ({ x, y, side, angle }: Spot): Spot => ({ x: to(x, 1e4), y: to(y, 1e4), side: to(side, 1e4), angle: to(angle, 10) })
+export const tidy = (recipe: Recipe): Recipe =>
+  ({ ...recipe, round: to(recipe.round, 20), frame: tidyFrame(recipe.frame), spot: tidySpot(recipe.spot) })
+
 /** Parte de la foto que se ve. Los bordes nunca quedan dentro del lienzo. */
 export function crop(width: number, height: number, tall: Height, { zoom, x, y }: Omit<Frame, 'mirror'>) {
   const scale = Math.max(WIDTH / width, tall / height) * Math.max(1, zoom)

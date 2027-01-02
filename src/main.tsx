@@ -5,7 +5,7 @@ import './styles.css'
 import { App } from './App'
 
 // Acceso directo con su propia ruta en Pages, incluso con la caché de versiones anteriores.
-const page = /^\/(generador|portadas|disenador)(?:\/(?:index\.html)?)?$/.exec(location.pathname)
+const page = /^\/(generador|v2|portadas|disenador)(?:\/(?:index\.html)?)?$/.exec(location.pathname)
 if (page && !location.hash) {
   history.replaceState(history.state, '', '/' + location.search + '#' + page[1])
 }

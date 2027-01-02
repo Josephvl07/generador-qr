@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test'
+import { readdir } from 'node:fs/promises'
 
 // Solo imágenes sintéticas, con los UUID y posiciones del índice de prueba.
 export async function syntheticCovers(page) {
@@ -23,11 +24,24 @@ export async function syntheticCovers(page) {
   })
 }
 
+// Las diez fotos de prueba, en JPEG, para lo que depende del contenido de la portada.
+export async function photoCovers(page) {
+  const names = (await readdir(new URL('./fixtures/fotos/', import.meta.url))).sort()
+  return page.evaluate(names => Promise.all(names.map(async name => {
+    const image = await createImageBitmap(await (await fetch('/tests/fixtures/fotos/' + name)).blob())
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    canvas.getContext('2d').drawImage(image, 0, 0)
+    return canvas.toDataURL('image/jpeg', .9).split(',')[1]
+  })), names)
+}
+
 // Portadas simuladas de afterlive. Hay que servirlas antes de iniciar sesión,
 // porque el generador lee el catálogo en cuanto se abre.
-export async function serveCovers(page, size = 59) {
+export async function serveCovers(page, size = 59, source = syntheticCovers) {
   const traffic = { downloads: [], catalog: 0 }
-  const images = size ? await syntheticCovers(page) : []
+  const images = size ? await source(page) : []
   const photos = Array.from({ length: size }, (_, i) => ({
     id: '00000000-0000-0000-0000-' + String(i + 1).padStart(12, '0'),
     position: i + 1, state: 'available', favorite: false, jpeg_base64: images[i % images.length],

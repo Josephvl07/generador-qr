@@ -58,7 +58,7 @@
   .design-stats section > div span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--quiet); }
   @media (max-width:46rem) {
     .version-tabs { margin-top: .6rem; gap: .75rem; }
-    .version-tabs a { flex: 1; justify-content: center; padding-block: .7rem; font-size: .92rem; }
+    .version-tabs a { flex: 1 0 auto; justify-content: center; padding-block: .7rem; font-size: .92rem; white-space: nowrap; }
     .studio .automatic { margin-top: 1rem; }
     .studio .auto-heading { margin-bottom: .25rem; }
     .cover-modes { gap: .35rem; margin-bottom: 1rem; }
