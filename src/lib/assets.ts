@@ -129,7 +129,7 @@ export async function prepareAssets(job: BatchJob): Promise<AssetContext> {
   }))
   const photos: AssetContext['photos'] = []
   if (collection === 'afterlive') {
-    photos.push(...await afterlivePhotos(owner,usage,job.count,job.express?.coverId,job.express?.onlyFavorites))
+    photos.push(...await afterlivePhotos(owner,usage,job.count,job.express))
   } else if (job.express && collection !== 'landscape') {
     // Limitar descargas y memoria en móviles. Rotar primero los fondos menos recientes.
     const dates = new Map(usage.map(u=>[u.asset_id,Date.parse(u.ultima_fecha)]))

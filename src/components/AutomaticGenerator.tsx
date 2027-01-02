@@ -13,10 +13,12 @@ export const AUTOMATIC_COUNT = 20
 const examples: Record<Level, { caption: string; detail: string }> = {
   Conservador: { caption: 'Más visible', detail: 'El QR se ve grande y con más contraste para facilitar el escaneo.' },
   Medio: { caption: 'Equilibrado', detail: 'El QR se mezcla con el fondo sin perder demasiado contraste.' },
-  Agresivo: { caption: 'Más oculto', detail: 'El QR se ve más pequeño y discreto. Comprueba la lectura antes de publicar.' },
+  Agresivo: { caption: 'Integrado', detail: 'La textura y el color de la foto se ven entre los módulos del QR.' },
+  Extreme: { caption: 'Más sutil', detail: 'Menos contraste y más transparencia. Prueba la lectura con tu cámara antes de publicar.' },
 }
 
 type Props = {
+  savedQr:ReactNode
   coverOptions:ReactNode
   individual?:number
   favorites:boolean
@@ -44,7 +46,7 @@ type Props = {
   children: ReactNode
 }
 
-export function AutomaticGenerator({ level, choose, height, resize, qr, loading, busy, addQr,
+export function AutomaticGenerator({ level, choose, height, resize, qr, loading, busy, addQr, savedQr,
   collection, chooseCollection, coverCount, selected, reading, preview, coverOptions, individual, favorites,
   removeQr, repeat, manual, single, batch, started, hasReference, children }: Props) {
   const url = useBlobUrl(qr)
@@ -94,7 +96,8 @@ export function AutomaticGenerator({ level, choose, height, resize, qr, loading,
 
         <section className="auto-upload" aria-labelledby="auto-import">
           <div className="auto-label">
-            <h2 id="auto-import"><span className="auto-step">2</span> Sube tu QR</h2>
+            <h2 id="auto-import"><span className="auto-step">2</span> Elige tu QR</h2>
+            {!qr && savedQr}
             {qr && <button type="button" className="remove-qr" disabled={busy} onClick={removeQr}>
               <X size={15} aria-hidden="true" />Quitar QR
             </button>}
@@ -117,6 +120,7 @@ export function AutomaticGenerator({ level, choose, height, resize, qr, loading,
                 </>}
               </ImportZone>
             </div>
+            {qr && savedQr}
             {qr && <>
               {started && !batch.error && <div className="auto-progress">
                 <div role="status">
@@ -135,7 +139,7 @@ export function AutomaticGenerator({ level, choose, height, resize, qr, loading,
           {batch.error && <p className="import-error" role="alert">{batch.error}</p>}
           <p className="auto-tip">{running ? 'Mantén la página abierta hasta que termine.'
             : done ? 'Puedes cambiar los fondos o el camuflaje y repetir con este QR.'
-              : batch.uploads.online ? 'Cada tanda se guarda en tu Biblioteca.' : 'Las imágenes se guardarán aquí hasta que tengas conexión.'}</p>
+              : batch.uploads.online ? 'Tus QR y tus imágenes se guardan en tu cuenta privada.' : 'Las imágenes se guardarán aquí hasta que tengas conexión.'}</p>
         </section>
       </div>
 

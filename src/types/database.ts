@@ -7,6 +7,12 @@ type AssetTable<T> = { Row: Owned<T>; Insert: Owned<T>; Update: Partial<Owned<T>
 export type Database = {
   public: {
     Tables: {
+      qr_imports: {
+        Row: Owned<{digest: string; name: string; created_at: string}>
+        Insert: Owned<{digest: string; name: string; created_at?: string}>
+        Update: {name: string}
+        Relationships: []
+      }
       qr_covers: {
         Row: { id: string; owner_id: string; position: number; state: CoverState; favorite:boolean }
         Insert: { id: string }
@@ -23,7 +29,7 @@ export type Database = {
       backgrounds: AssetTable<Asset>
       asset_usage: AssetTable<Asset & { veces_usado: number; ultima_fecha: string }>
       generations: {
-        Row: GenerationRow
+        Row: GenerationRow & {qr_legacy?: boolean}
         Insert: Omit<GenerationRow, 'id' | 'created_at'> & Partial<Pick<Generation, 'id' | 'created_at'>>
         Update: Partial<GenerationRow>
         Relationships: []

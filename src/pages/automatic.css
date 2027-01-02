@@ -40,7 +40,7 @@
   .camouflage legend, .auto-label { margin-bottom: 1rem; }
   .camouflage legend, .auto-label h2 { font-size: 1.16rem; font-weight: 660; letter-spacing: -.025em; }
   .auto-label, .auto-extra, .auto-progress > div { display: flex; align-items: center; justify-content: space-between; gap: .55rem; }
-  .camouflage-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .8rem; }
+  .camouflage-options { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .55rem; }
   .camouflage-options button {
     border: 1px solid var(--line);
     border-radius: 1rem;
@@ -65,7 +65,8 @@
   }
   .camouflage-preview img { height: 67%; position: absolute; filter: drop-shadow(0 1px 2px #240c0455); }
   .camouflage-options button:nth-child(2) img { height: 53%; opacity: .86; }
-  .camouflage-options button:nth-child(3) img { height: 40%; opacity: .64; }
+  .camouflage-options button:nth-child(3) img { height: 45%; opacity: .8; filter: brightness(.12); }
+  .camouflage-options button:nth-child(4) img { height: 43%; opacity: .53; filter: brightness(.12); }
   .camouflage-preview span {
     position: absolute;
     top: .4rem;
@@ -201,6 +202,25 @@
     .other-modes button { font-size: .86rem; }
     .mode-switch button { font-size: .82rem; }
     .mode-switch button:last-child { flex: 1.35; }
+  }
+  @media (max-width: 30rem) {
+    .auto-heading h1 span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    .automatic .collection-bar { margin-top:.7rem; }
+    .auto-workspace { gap:.9rem; }
+    .auto-label { margin-bottom:.45rem; }
+    .auto-drop .import-zone { padding-block:.5rem; min-height:6rem; }
+    .camouflage-options { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .camouflage-options button {
+      display: grid; grid-template-columns: 38% minmax(0,1fr);
+      grid-template-rows: 1fr 1fr; column-gap: .4rem;
+      text-align: left; padding: .25rem;
+    }
+    .camouflage-options strong { margin: 0; align-self: end; }
+    .camouflage-options small { align-self: start; }
+    .camouflage-preview { grid-row: span 2; width: 100%; aspect-ratio: 1; align-self: center; }
+    .camouflage-preview span { width: .85rem; height: .85rem; top: .2rem; right: .2rem; }
+    .camouflage-options button:nth-child(n+3) img { height: 54%; }
+    .camouflage-options button:nth-child(4) img { height: 50%; }
   }
   @media (max-width: 22rem) {
     .camouflage-options { gap: .26rem; }

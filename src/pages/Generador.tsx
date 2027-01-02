@@ -3,8 +3,10 @@ import { Check, Clapperboard, CloudCheck, CloudOff, ImagePlus, Images, LoaderCir
 import Biblioteca from './Biblioteca'
 import Portadas from './Portadas'
 import Designer from './Designer'
-import { Palette, QrCode, Square, Star } from 'lucide-react'
+import { Palette, Plus, QrCode, Square, Star } from 'lucide-react'
+import { CoverPicker } from '../components/CoverPicker'
 import { StylePreferencesPanel } from '../components/StylePanels'
+import { SavedQrPicker, useQrLibrary } from '../components/SavedQrPicker'
 import { coverFiles, coverIndex, syncCovers, eligible, type Cover } from '../lib/covers'
 import { Ajustes, useExpressSettings } from './Ajustes'
 import { AutomaticGenerator, AUTOMATIC_COUNT } from '../components/AutomaticGenerator'
@@ -26,6 +28,9 @@ import './automatic.css'
 import './versions.css'
 
 type Background = { file: File; image: HTMLImageElement; id: string; savedCategory?: string }
+type CoverChoice = { mode: 'all' | 'favorites' }
+  | { mode: 'one'; cover: Pick<Cover,'id'|'position'> }
+  | { mode: 'custom'; ids: string[] }
 type Qr = { file: File; canvas?: HTMLCanvasElement }
 
 function Thumbnail({ item, active, disabled, select, remove }: {
@@ -53,6 +58,7 @@ export default function Generador({ email, ownerId, themeToggle }: {
   email: string; ownerId: string; themeToggle: ReactElement
 }) {
   const batch = useBatch(ownerId)
+  const qrLibrary = useQrLibrary(ownerId)
   const { uploads } = batch
   const [route, setRoute] = useState(location.hash)
   const library = route === '#biblioteca'
@@ -62,8 +68,11 @@ export default function Generador({ email, ownerId, themeToggle }: {
   const [designerLoaded,setDesignerLoaded] = useState(designer)
   const [returnDesigner,setReturnDesigner] = useState(false)
   const [designed,setDesigned] = useState(false)
-  const [individual,setIndividual] = useState<Pick<Cover,'id'|'position'>>()
-  const [onlyFavorites,setOnlyFavorites] = useState(false)
+  const [choice,setChoice] = useState<CoverChoice>({mode:'all'})
+  const [picking,setPicking] = useState(false)
+  const individual = choice.mode==='one' ? choice.cover : undefined
+  const onlyFavorites = choice.mode==='favorites'
+  const custom = choice.mode==='custom' ? choice.ids : undefined
   const collectionKey = 'generador-qr:fondos:' + ownerId
   const [collection,setCollection] = useState<Collection>(() => {
     try {
@@ -79,7 +88,8 @@ export default function Generador({ email, ownerId, themeToggle }: {
   const [covers,setCovers] = useState<Cover[]>([])
   const [sample,setSample] = useState<File>()
   const favorites = covers.filter(row=>row.state==='selected' && row.favorite)
-  const candidates = individual ? covers.filter(row=>row.id===individual.id && (row.state==='selected' || row.state==='available'))
+  const requested = individual ? [individual.id] : custom
+  const candidates = requested ? covers.filter(row=>requested.includes(row.id) && (row.state==='selected' || row.state==='available'))
     : onlyFavorites ? favorites : eligible(covers)
   const sampleId = collection==='afterlive' && !gallery && !library && !preferences ? candidates[0]?.id : undefined
   useEffect(()=>{
@@ -137,6 +147,7 @@ export default function Generador({ email, ownerId, themeToggle }: {
   const [savedRevision, setSavedRevision] = useState(0)
   useEffect(() => {
     const navigate = () => {
+      setPicking(false)
       if (location.hash==='#disenador') setDesignerLoaded(true)
       if (location.hash==='#portadas') setReturnDesigner(route==='#disenador')
       setRoute(location.hash)
@@ -172,28 +183,34 @@ export default function Generador({ email, ownerId, themeToggle }: {
     setDesigned(designer)
     batch.start({ level: autoLevel, height: autoHeight, count: AUTOMATIC_COUNT,
       qr: file, design, reference:designer ? undefined : reference, backgrounds: [],
-      express: {...expressSettings.values,collection,coverId:individual?.id,onlyFavorites} })
+      express: {...expressSettings.values,collection,coverId:individual?.id,coverIds:custom,onlyFavorites} })
   }
 
   function chooseIndividual(row:Cover) {
     if (busy) return
     chooseCollection('afterlive')
-    setIndividual({id:row.id,position:row.position})
-    setOnlyFavorites(false)
+    setChoice({mode:'one',cover:{id:row.id,position:row.position}})
     setMode('auto')
     location.hash = returnDesigner ? '#disenador' : '#generador'
   }
 
   const coverOptions = collection==='afterlive' && <div className="cover-modes" role="group" aria-label="Portadas para el lote">
-    <button type="button" aria-pressed={!individual && !onlyFavorites} disabled={busy}
-      onClick={()=>{setIndividual(undefined);setOnlyFavorites(false)}}>
+    <button type="button" aria-pressed={choice.mode==='all'} disabled={busy}
+      onClick={()=>setChoice({mode:'all'})}>
       <Images size={16}/>{covers.some(row=>row.state==='selected')?'Elegidas':'Todas'}
     </button>
     {(favorites.length>0 || onlyFavorites) && <button type="button" aria-pressed={onlyFavorites} disabled={busy}
-      onClick={()=>{setIndividual(undefined);setOnlyFavorites(true)}}><Star size={16}/>Solo favoritas</button>}
+      onClick={()=>setChoice({mode:'favorites'})}><Star size={16}/>Solo favoritas</button>}
     <button type="button" aria-pressed={!!individual} disabled={busy} onClick={()=>{location.hash='#portadas'}}>
       <Square size={15}/>{individual ? 'Cambiar portada' : 'Portada individual'}
     </button>
+    <button type="button" className="add-cover" aria-haspopup="dialog" aria-pressed={!!custom} disabled={busy}
+      onClick={()=>{setPicking(true); void refresh()}}>
+      <Plus size={17} aria-hidden="true"/>Agregar portada
+    </button>
+    {custom && <p className="custom-covers" role="status">{candidates.length===custom.length
+      ? '20 imágenes con '+candidates.map(row=>'#'+row.position).join(', ')
+      : 'Falta una portada. Pulsa «Agregar portada» para reemplazarla.'}</p>}
   </div>
 
   async function exit() {
@@ -223,13 +240,14 @@ export default function Generador({ email, ownerId, themeToggle }: {
     }
   }
 
-  async function addQr([file]: File[]) {
+  async function addQr([file]: File[], saved=false) {
     setLoadingQr(true)
     try {
       const image = await importImage(file, 'qr')
+      if (!saved) await qrLibrary.save(file)
       setQr({ file, canvas: single ? prepareQr(image) : undefined })
       clearOutput()
-      if (automatic) startAutomatic(file)
+      if (automatic && !saved) startAutomatic(file)
       else setAutoStarted(false)
     } finally {
       setLoadingQr(false)
@@ -335,7 +353,7 @@ export default function Generador({ email, ownerId, themeToggle }: {
           <a href="#disenador" aria-current={designer?'page':undefined}><Palette size={18}/>Diseñador QR</a>
         </div>
         {designerLoaded && <div hidden={!designer}>
-          <Designer ownerId={ownerId} busy={busy || !batch.ready} start={startAutomatic}>
+          <Designer ownerId={ownerId} library={qrLibrary} busy={busy || !batch.ready} start={startAutomatic}>
             <div className="design-output">
               <h2>Composición del lote</h2>
               <div className="design-selectors">
@@ -365,9 +383,10 @@ export default function Generador({ email, ownerId, themeToggle }: {
         <div hidden={designer}>
         {automatic ? <>
           <AutomaticGenerator level={autoLevel} choose={chooseLevel} height={autoHeight} resize={setAutoHeight}
+            savedQr={<SavedQrPicker library={qrLibrary} disabled={busy || !batch.ready} choose={file=>addQr([file],true)}/>}
             coverOptions={coverOptions} individual={individual?.position} favorites={onlyFavorites}
             collection={collection} chooseCollection={chooseCollection} coverCount={candidates.length} preview={sampleUrl}
-            selected={covers.some(row=>row.state==='selected')} reading={reading}
+            selected={!!custom || covers.some(row=>row.state==='selected')} reading={reading}
             qr={qr?.file} loading={loadingQr} busy={busy} addQr={addQr} batch={batch} started={autoStarted}
             removeQr={() => { setQr(undefined); setAutoStarted(false); clearOutput() }}
             repeat={() => { if (qr && !busy) startAutomatic(qr.file) }}
@@ -439,6 +458,7 @@ export default function Generador({ email, ownerId, themeToggle }: {
                     </>
                   )}
                 </ImportZone>
+                <SavedQrPicker library={qrLibrary} disabled={busy} choose={file=>addQr([file],true)}/>
               </section>
 
               {!single && referencePicker}
@@ -449,8 +469,8 @@ export default function Generador({ email, ownerId, themeToggle }: {
               </button>}
               {error && <p role="alert" className="import-error">{error}</p>}
               <p className="privacy-note"><ShieldCheck size={16} aria-hidden="true" /> {single
-                ? 'La prueba se queda en este dispositivo.'
-                : 'Se suben los resultados y los fondos que decidas guardar.'}</p>
+                ? 'El QR se guarda en tu cuenta. La prueba se queda en este dispositivo.'
+                : 'Se guardan tus QR, los resultados y los fondos que elijas.'}</p>
             </div>
 
             {single ? <Preview background={selected?.file} output={output} />
@@ -466,6 +486,8 @@ export default function Generador({ email, ownerId, themeToggle }: {
         </div>
         {(!single || designer) && <BatchGallery batch={batch} ownerId={ownerId} simple={automatic || designer} />}
       </main>
+      {picking && <CoverPicker owner={ownerId} covers={covers} previous={custom} loading={reading} error={coverError}
+        cancel={()=>setPicking(false)} apply={ids=>{setChoice({mode:'custom',ids}); setPicking(false)}}/>}
     </div>
   )
 }

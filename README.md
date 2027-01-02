@@ -1,6 +1,6 @@
 # Generador QR
 
-Aplicación privada para componer PNG a partir de fondos y un QR ya creado. El procesamiento ocurre en el navegador. Supabase guarda los resultados de los lotes, sus miniaturas, el historial de uso y los fondos personales que elijas guardar. El QR original, la referencia y las pruebas individuales se quedan en el dispositivo.
+Aplicación privada para componer PNG en el navegador. Supabase guarda los QR importados, los resultados de los lotes, sus miniaturas, el historial de uso y los fondos personales que elijas guardar. La referencia y los resultados de la prueba individual se quedan en el dispositivo.
 
 [Ejecutar en local](#ejecutar-en-local) · [Configurar Supabase](#conectar-una-cuenta-real) · [Publicar en GitHub Pages](#publicar-en-github-pages) · [Capturas del flujo](docs/fase-4/README.md)
 
@@ -14,12 +14,20 @@ La interfaz sigue el tema del sistema hasta que elijas **Modo oscuro** o **Modo 
 
 **Generador → Original** abre en automático. Basta con el QR original en PNG de al menos 300 × 300 px. La pestaña **Diseñador QR** es independiente. Ambas versiones usan la misma Biblioteca privada.
 
-1. Elige el camuflaje. **Conservador** deja el QR más visible, **Medio** equilibra visibilidad y mezcla con el fondo, y **Agresivo** lo hace más discreto. El nivel inicial es Medio y el navegador recuerda el último elegido para esa cuenta.
-2. Pulsa **Subir QR y generar 20** o arrastra el PNG. La generación arranca en cuanto se valida el archivo. Los fondos se eligen automáticamente.
+1. Elige el camuflaje. **Conservador** prioriza la visibilidad, **Medio** equilibra visibilidad y mezcla con el fondo, **Agresivo** integra la tinta en la foto y **Extreme** aumenta la transparencia. El nivel inicial es Medio y el navegador recuerda el último elegido para esa cuenta.
+2. Pulsa **Subir QR y generar 20** o arrastra el PNG para generar en cuanto se valide. Con **Mis QR → Usar QR** puedes seleccionar un archivo guardado, revisar las portadas y pulsar **Generar 20 imágenes**.
 3. En **Ver imágenes**, toca la que quieras y pulsa **Descargar PNG**. Comprueba en especial los QR marcados para revisión.
 4. Pulsa **Generar otras 20** para repetir con el mismo QR. Puedes cambiar el camuflaje entre tandas. Volver a la pantalla o recargarla por sí solo no inicia una tanda.
 
 En **Más opciones** puedes elegir el formato vertical o añadir una referencia visual antes de importar el QR. El formato inicial es cuadrado. La aplicación no impone una cuota acumulada de tandas. El espacio disponible en el dispositivo y en Supabase condiciona cuántas imágenes puedes conservar. Las subidas pendientes no impiden iniciar otra tanda.
+
+### Mis QR
+
+Al importar un PNG en Original, Prueba individual, Usar mis fotos o Diseñador QR → Desde imagen, se conserva una copia exacta del archivo con su nombre. Incluye los metadatos originales si los había. La limpieza de metadatos sigue aplicándose a las exportaciones. Los archivos idénticos se guardan una sola vez. Pulsa el lápiz para cambiar el nombre. **Quitar QR** despeja el generador y conserva la copia privada.
+
+Sin conexión, los originales quedan en IndexedDB para sincronizarse cuando regrese la red. En un segundo dispositivo abre **Mis QR** con conexión para descargar los archivos que quieras reutilizar. Si dos archivos tienen el mismo nombre, la miniatura y el identificador corto permiten distinguirlos.
+
+Al abrir **Mis QR**, el navegador intenta recuperar los códigos anteriores a la migración. Prueba primero las miniaturas y después los PNG privados, agrupados por lote. Reconstruye un QR clásico de nivel H y comprueba sus bytes sin abrir el enlace. Estos archivos llevan el nombre **Recuperado**. Si no queda una composición legible, si los datos no caben con nivel H o si quieres el aspecto original, vuelve a importar el PNG. La recuperación puede continuar con el diálogo cerrado y se reanuda al volver a abrirlo.
 
 ### Diseñador QR
 
@@ -35,6 +43,7 @@ Elige Clásico, Redondeado, Puntos, Diamante, Gradiente o Combo. **Colores, esqu
 
 Abre **afterlive** desde el menú principal o entra directamente en [la galería privada](https://qr.pecesito67.com/portadas/). También puedes pulsar **Elegir portadas** en el generador. Recorre las fotos de 24 en 24 o ve directamente al número de una portada. El navegador recuerda la colección que prefieras. **Paisajes** combina solo paisajes y cielos.
 
+- Para elegir solo las portadas de una tanda, pulsa **Agregar portada**, escribe una cantidad de 1 a 20 y combina **Favoritas**, **Elegidas** y **Biblioteca**. Revisa **Lote** y confirma con **Usar portadas**. Las 20 imágenes se reparten entre las elegidas, con una diferencia máxima de una imagen. Esta selección es temporal y compartida por Original y Diseñador.
 - Marca portadas, incluso en páginas distintas, y pulsa **Añadir a mi selección**. Mientras haya elegidas solo se usarán esas. Cuando quites la última de la selección se volverán a usar todas las disponibles.
 - En **Elegidas**, marca una o más fotos y pulsa **Añadir a favoritas**. Puedes consultar la pestaña **Favoritas** y generar con **Solo favoritas**. Quitar la estrella conserva la elección. Sacar la foto de Elegidas o enviarla a la papelera quita la estrella.
 - **Portada individual** abre la galería. **Usar portada** fija esa foto para las 20 composiciones sin modificar tus listas. Para volver a rotar las fotos, pulsa **Elegidas** o **Todas** en el generador.
@@ -91,7 +100,7 @@ En **Biblioteca** desplázate para cargar grupos de 20, ordenados de más recien
 
 1. Abre **Usar mis fotos** y selecciona de 2 a 5 fondos y un PNG de QR. Puedes arrastrarlos. El lado menor debe medir al menos 1080 px en cada fondo y 300 px en el QR.
 2. Si quieres orientar el encuadre y el color, importa una referencia visual. Su proporción, centro de contraste, luminosidad y paleta guían el recorte y los tonos. Sin referencia, el motor analiza cada fondo. No se transfieren personas ni objetos entre imágenes.
-3. Selecciona el formato cuadrado de 1080 × 1080 o el vertical de 1080 × 1920. Elige Conservador, Medio o Agresivo y de 10 a 20 imágenes por fondo. Por defecto son 15 PNG por fondo en nivel Medio y formato cuadrado. Tres fondos producirán 45 PNG.
+3. Selecciona el formato cuadrado de 1080 × 1080 o el vertical de 1080 × 1920. Elige Conservador, Medio, Agresivo o Extreme y de 10 a 20 imágenes por fondo. Por defecto son 15 PNG por fondo en nivel Medio y formato cuadrado. Tres fondos producirán 45 PNG.
 4. Pulsa **Generar lote**. La barra avanza después de guardar cada archivo. Mantén abierta la pestaña hasta terminar. Si la cierras, se conservan las variantes ya guardadas.
 5. En **Lotes en este dispositivo**, selecciona una miniatura para revisar sus medidas, semilla, fusión y resultados de lectura. Usa **Descargar PNG** para guardar el original. La galería conserva los lotes en el mismo perfil de navegador y dispositivo. Borrar sus datos de navegación puede eliminarlos.
 
@@ -103,9 +112,10 @@ El Worker usa OffscreenCanvas, ajusta el recorte al formato y aplica las transfo
 | --- | --- | --- | --- |
 | Conservador | 60–70 % | 100 % | Normal |
 | Medio | 45–60 % | 85–95 % | Overlay o multiply |
-| Agresivo | 35–50 % | 70–85 % | Overlay o soft-light |
+| Agresivo | 44–50 % | 70–85 % | Tinta adaptada a la foto |
+| Extreme | 41–49 % | 48–76 % | Tinta adaptada con más transparencia |
 
-En regiones de luminancia inferior a 80, el motor aclara un recorte suavizado del fondo y coloca módulos claros con fusión normal. En las intermedias usa overlay para Medio y Agresivo. Por encima de 170 elige multiply para Medio y soft-light para Agresivo. El degradado de Agresivo alcanza una opacidad máxima del 6,5 % y no añade figuras densas. Se conserva la corrección de errores del PNG de origen. Para obtener nivel H, importa un código que ya tenga esa corrección.
+En Agresivo y Extreme, el color de la fotografía queda visible entre módulos. El motor ajusta las luces y las sombras de la zona de destino con una transición gradual. Usa tinta oscura en la mayoría de las fotos y tinta clara atenuada sobre fondos casi negros. El archivo independiente del Diseñador conserva su fondo y su paleta. El margen está incluido en el ancho de la tabla, así que el dibujo visible ocupa menos espacio. El PNG importado mantiene su nivel de corrección de errores.
 
 **Legible** indica que jsQR recuperó el contenido original a 250 o 200 px. Cada tamaño se comprueba por separado. Si ambos fallan, el motor aumenta el tamaño, el contraste y la opacidad hasta tres veces dentro del nivel. **Falló** identifica resultados para revisión manual.
 
@@ -158,6 +168,8 @@ Ejecuta en orden [02-generations.sql](supabase/02-generations.sql), [03-cloud.sq
 Para **afterlive**, aplica también la [migración del catálogo](supabase/migrations/20261231023429_private_qr_covers.sql) y despliega la [función privada](supabase/functions/qr-covers/index.ts) desde la raíz con `npx supabase functions deploy qr-covers --project-ref TU_PROYECTO`. Conserva la verificación JWT. La función consulta PostgREST con la sesión de quien ha entrado y la clave pública del proyecto. La tabla `qr_covers` guarda identificadores, posiciones y preferencias. Solo el titular puede consultarla y cambiar el estado. Las portadas y el índice de la cuenta no forman parte de los archivos de GitHub Pages. En una instalación vacía usa **Actualizar** para incorporar las páginas siguientes.
 
 Después aplica la [migración de favoritas y del diseñador](supabase/migrations/20261231035454_designer_and_favorites.sql). Mantiene las selecciones, permite al titular actualizar sus estrellas y añade los campos de estilo en `generations`. Los contadores de `qr_styles` se actualizan al insertar o borrar una imagen. Reintentar una subida con el mismo identificador conserva el recuento. Los lotes originales dejan los campos de diseño vacíos.
+
+Por último ejecuta una vez la [migración de Mis QR y Extreme](supabase/migrations/20270102060216_saved_qr_and_extreme.sql). Crea el bucket privado `qr-imports`, restringido a PNG del titular, y la tabla `qr_imports` con el nombre, la fecha y la huella SHA-256 de cada original. Amplía la validación de niveles y marca con `qr_legacy` las composiciones anteriores a esta migración para su recuperación.
 
 La migración de la cola se ejecuta una sola vez. Mantén `qr_private` fuera de los esquemas expuestos por la API. Sus tablas de reservas e historial tienen RLS. La función `public.qr_publication_queue` se ejecuta con los permisos del usuario autenticado, comprueba que sea el titular y serializa las operaciones de su cuenta. Las reservas vencidas se excluyen de inmediato y se purgan en la siguiente escritura, sin necesidad de tareas programadas.
 

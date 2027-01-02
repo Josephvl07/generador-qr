@@ -6,7 +6,8 @@ import type { BatchState } from '../lib/useBatch'
 const descriptions: Record<Level, string> = {
   Conservador: 'QR del 60 al 70 % del ancho, con opacidad completa.',
   Medio: 'QR del 45 al 60 % del ancho, con opacidad del 85 al 95 %.',
-  Agresivo: 'QR del 35 al 50 % del ancho, con opacidad del 70 al 85 %.',
+  Agresivo: 'La tinta se adapta a la luz y al color de cada zona de la foto.',
+  Extreme: 'Mayor transparencia. Comprueba la lectura antes de publicar.',
 }
 
 type Props = {

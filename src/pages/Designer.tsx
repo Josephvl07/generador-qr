@@ -3,6 +3,7 @@ import { Bookmark, Check, ChevronDown, Download, ImagePlus, Link2, LoaderCircle,
 import { useDropzone } from 'react-dropzone'
 import jsQR from 'jsqr'
 import { useBlobUrl } from '../components/Preview'
+import { SavedQrPicker, type QrLibrary } from '../components/SavedQrPicker'
 import { exportPng, importImage, surface } from '../lib/canvas'
 import { cleanPng } from '../lib/clean'
 import { savePng } from '../lib/download'
@@ -12,6 +13,7 @@ import type { DesignerJob } from '../types/batch'
 import './designer.css'
 
 type Props = {
+  library: QrLibrary
   ownerId: string
   busy: boolean
   start: (qr: File, design?: DesignerJob) => void
@@ -150,7 +152,7 @@ function Appearance({ value, style, change }: { value: DesignOptions; style: QrS
   </details>
 }
 
-export default function Designer({ ownerId, busy, start, children }: Props) {
+export default function Designer({ ownerId, busy, start, children, library }: Props) {
   const [mode, setMode] = useState<'link'|'image'>('link')
   const [link, setLink] = useState('')
   const [name, setName] = useState<string>()
@@ -192,17 +194,15 @@ export default function Designer({ ownerId, busy, start, children }: Props) {
     setProblem('')
   }
 
-  const drop = useDropzone({
-    accept:{ 'image/png':['.png'] }, maxFiles:1, multiple:false, disabled, useFsAccessApi:false,
-    onDrop: async (files,rejected) => {
+  async function loadQr(file?:File, saved=false) {
       reset()
       setName(undefined)
       setPhoto(undefined)
-      const file = files[0]
-      if (rejected.length || !file) { setProblem('Elige una imagen QR en PNG.'); return }
+      if (!file) { setProblem('Elige una imagen QR en PNG.'); return }
       setReading(true)
       try {
         await importImage(file,'qr')
+        if (!saved) await library.save(file)
         try {
           const decoded = await extractUrl(file)
           setPhoto({ file, url:validateUrl(decoded) })
@@ -212,7 +212,10 @@ export default function Designer({ ownerId, busy, start, children }: Props) {
       } catch (error) {
         setProblem(error instanceof Error ? error.message : 'No se pudo abrir la imagen.')
       } finally { setReading(false) }
-    },
+  }
+  const drop = useDropzone({
+    accept:{ 'image/png':['.png'] }, maxFiles:1, multiple:false, disabled, useFsAccessApi:false,
+    onDrop: (files,rejected) => loadQr(rejected.length ? undefined : files[0]),
   })
 
   function remember(used: QrStyle[]) {
@@ -264,6 +267,7 @@ export default function Designer({ ownerId, busy, start, children }: Props) {
               <p className="truncate">{photo?.file.name ?? 'Mínimo 300 × 300 px'}</p>
             </div>
           </div>
+          <SavedQrPicker library={library} disabled={disabled} choose={file=>loadQr(file,true)}/>
           {problem && <p className="import-error" role="alert">{problem}</p>}
           {photo?.problem && !fixed && <p role="alert" className="import-error">{photo.problem}</p>}
           {url && <p className="designer-detected"><Link2 size={16} aria-hidden="true"/>{url}</p>}

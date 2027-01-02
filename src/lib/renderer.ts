@@ -1,7 +1,7 @@
 import jsQR from 'jsqr'
 import { luminance } from './canvas'
 import { normalizeQr } from './qr'
-import { blendFor, dHash, mulberry32, parameters, placement, SCAN_RETRIES } from './variants'
+import { adaptiveInk, blendFor, dHash, mulberry32, parameters, placement, SCAN_RETRIES } from './variants'
 import type { Height, Level, Parameters } from './variants'
 
 type Context = OffscreenCanvasRenderingContext2D
@@ -150,24 +150,82 @@ function backdrop(ctx: Context, img: Background, p: Parameters, style: Style, h:
   ctx.restore()
 }
 
+/** El fondo del Diseñador es sólido para exportar. Al componer solo se imprime la tinta. */
+function designInk(qr: OffscreenCanvas, white: boolean) {
+  const ctx = context(qr.width)
+  ctx.drawImage(qr, 0, 0)
+  const pixels = ctx.getImageData(0, 0, qr.width, qr.height)
+  const data = pixels.data
+  // El primer píxel exterior es transparente. El segundo está dentro de la zona silenciosa.
+  const start = (qr.width + 1) * 4
+  const r = data[start], g = data[start + 1], b = data[start + 2]
+  for (let i = 0; i < data.length; i += 4) {
+    const distance = Math.max(Math.abs(data[i] - r), Math.abs(data[i+1] - g), Math.abs(data[i+2] - b))
+    data[i + 3] *= Math.min(1, distance / 90)
+    if (!data[i+3]) continue
+    // Mantener el tono de la paleta al pasar de tinta sobre papel a tinta sobre la foto.
+    const light = luminance(data[i], data[i + 1], data[i + 2])
+    const factor = white ? Math.min(1, 45 / (255 - light)) : Math.min(1, 60 / light)
+    for (let ch = i; ch < i + 3; ch++) {
+      data[ch] = white ? 255 - (255 - data[ch]) * factor : data[ch] * factor
+    }
+  }
+  ctx.putImageData(pixels, 0, 0)
+  return ctx.canvas
+}
+
+/** Conservar la textura de la foto. Solo suavizar sombras o luces que impiden distinguir los módulos. */
+function adaptRegion(pixels: ImageData, light: number, white: boolean, retry: number) {
+  const { width: n, data: d } = pixels
+  const strength = retry / SCAN_RETRIES
+  const target = white ? 44 : Math.max(112, Math.min(light, 185))
+  const floor = Math.max(64, Math.min(92, light * 1.35))
+  for (let row = 0, i = 0; row < n; row++) {
+    for (let col = 0; col < n; col++, i += 4) {
+      const local = luminance(d[i], d[i + 1], d[i + 2])
+      const risk = white ? (local - 145) / 110 : (floor - local) / floor
+      const mix = Math.max(.94 * strength ** 2, risk)
+      if (mix <= 0) { d[i + 3] = 0; continue }
+      // La transición redondeada empieza en la zona silenciosa y se disipa fuera del QR.
+      const u = (col + .5) * 2 / n - 1, v = (row + .5) * 2 / n - 1
+      const distance = Math.sqrt(Math.sqrt(u ** 4 + v ** 4))
+      const t = Math.max(0, Math.min(1, (1 - distance) / .44))
+      d[i + 3] *= mix * t * t * (3 - 2 * t)
+      const exposure = white ? 57 : floor
+      const shade = exposure + (target - exposure) * strength
+      for (let ch = i; ch < i + 3; ch++) {
+        d[ch] = shade + (d[ch] - local) * (.96 - .28 * strength)
+      }
+    }
+  }
+}
+
 /** Fondo suavizado bajo los módulos, con transición gradual al paisaje en los bordes. */
-function patch(base: OffscreenCanvas, dest: Context, tiny: Context, x: number, y: number, side: number, retry: number) {
+function patch(base: OffscreenCanvas, dest: Context, tiny: Context, x: number, y: number, side: number, retry: number, adaptive: boolean) {
   const n = tiny.canvas.width
-  const span = side * 1.25
+  const span = side * (adaptive ? 2 : 1.25)
   tiny.imageSmoothingQuality = 'high'
   tiny.clearRect(0, 0, n, n)
   tiny.drawImage(base, x - span / 2, y - span / 2, span, span, 0, 0, n, n)
   const pixels = tiny.getImageData(0, 0, n, n)
   const d = pixels.data
   let sum = 0, count = 0
-  for (let row = n / 10; row < n * .9; row++) {
-    for (let col = n / 10; col < n * .9; col++) {
+  const border = adaptive ? n / 4 : n / 10
+  for (let row = border; row < n - border; row++) {
+    for (let col = border; col < n - border; col++) {
       const i = (row * n + col) * 4
       sum += luminance(d[i], d[i + 1], d[i + 2])
       count++
     }
   }
   const light = sum / count
+  if (adaptive) {
+    const white = light < 28
+    adaptRegion(pixels, light, white, retry)
+    tiny.putImageData(pixels, 0, 0)
+    dest.drawImage(tiny.canvas, x - span / 2, y - span / 2, span, span)
+    return { light, white }
+  }
   const dark = light < 80
   const white = dark
   // El parche procede solo de la foto. Reducir su contraste deja limpia la zona silenciosa.
@@ -213,6 +271,13 @@ function grain(ctx: Context, tile: Context, seed: number) {
 export function renderer(height: Height, level: Level, masks?: Masks, reference?: Style) {
   const base = context(1080, height), out = context(1080, height), best = context(1080, height)
   const tile = context(191), local = context(60), thumb = context(9, 8)
+  const adaptive = adaptiveInk(level)
+  const inks = new WeakMap<OffscreenCanvas, { black?: OffscreenCanvas; white?: OffscreenCanvas }>()
+  function ink(qr: OffscreenCanvas, white: boolean) {
+    let pair = inks.get(qr)
+    if (!pair) inks.set(qr, pair = {})
+    return pair[white ? 'white' : 'black'] ??= designInk(qr, white)
+  }
   const checks = [250, 200].map(w => context(w, Math.round(height * w / 1080)))
   const check = (target: Context, url?:string) => {
     const code = decode(out.canvas, target)
@@ -228,28 +293,33 @@ export function renderer(height: Height, level: Level, masks?: Masks, reference?
     for (let retry = 0; ; retry++) {
       const { side, x, y, angle, opacity } = placement(p, level, height, retry)
       out.drawImage(base.canvas, 0, 0)
-      const { light, white } = patch(base.canvas, out, local, x, y, side, retry)
-      // Mantener la paleta, el centro y la zona silenciosa del diseño al componer.
-      const blend = design ? 'normal' : blendFor(level, light)
+      const { light, white } = patch(base.canvas, out, local, x, y, side, retry, adaptive)
+      const blend = design && !adaptive ? 'normal' : blendFor(level, light)
       out.save()
       out.translate(x, y)
       const rotation = angle * (1 - retry / SCAN_RETRIES)
       out.rotate(rotation)
-      out.globalCompositeOperation = blend === 'normal' ? 'source-over' : blend
-      out.globalAlpha = opacity
-      const qr = design?.canvas ?? (white ? masks?.white : masks?.black)
+      const qr = design
+        ? (adaptive ? ink(design.canvas, white) : design.canvas)
+        : (white ? masks?.white : masks?.black)
       if (!qr) throw new Error('Falta la imagen del QR.')
-      out.drawImage(qr, -side / 2, -side / 2, side, side)
-      if (!design && level === 'Agresivo') {
-        const gradient = out.createLinearGradient(-side / 2, -side / 2, side / 2, side / 2)
-        gradient.addColorStop(0, style.color)
-        gradient.addColorStop(.6, 'transparent')
-        gradient.addColorStop(1, reference?.color ?? style.color)
-        out.globalCompositeOperation = 'source-over'
-        out.globalAlpha = .065
-        out.fillStyle = gradient
-        out.fillRect(-side / 2, -side / 2, side, side)
+      const tint = adaptive && design && !white
+      // Conservar luces suaves en fotos casi negras, sin introducir trazos blancos puros.
+      if (adaptive && white) out.filter = 'brightness(' + (.53 + retry * .1) + ')'
+      if (adaptive && blend !== 'normal') {
+        // Primera pasada para integrar los colores locales y segunda para que no se pierdan
+        // los ojos ni los módulos sobre reflejos blancos. La opacidad combinada no supera el límite.
+        out.globalCompositeOperation = blend
+        const first = opacity * (level === 'Extreme' ? .38 : .26)
+        out.globalAlpha = first
+        out.drawImage(qr, -side / 2, -side / 2, side, side)
+        out.globalCompositeOperation = tint ? 'multiply' : 'source-over'
+        out.globalAlpha = (opacity - first) / (1 - first)
+      } else {
+        out.globalCompositeOperation = tint ? 'multiply' : blend === 'normal' ? 'source-over' : blend
+        out.globalAlpha = opacity
       }
+      out.drawImage(qr, -side / 2, -side / 2, side, side)
       out.restore()
       grain(out, tile, p.grainSeed)
       const scan250 = check(checks[0],design?.url), scan200 = check(checks[1],design?.url)
@@ -257,7 +327,8 @@ export function renderer(height: Height, level: Level, masks?: Masks, reference?
         return {
           seed, scan250, scan200, scan_ok: scan250 || scan200, scanRetries: retry,
           qrSize: side, qrAngle: rotation / radians, center: [x, y] as [number, number],
-          blend, luminance: light, opacity, hash: dHash(sample(out.canvas, thumb)),
+          blend: tint && blend === 'normal' ? 'multiply' as const : blend,
+          luminance: light, opacity, hash: dHash(sample(out.canvas, thumb)),
         }
       }
     }

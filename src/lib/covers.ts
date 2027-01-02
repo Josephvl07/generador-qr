@@ -1,4 +1,4 @@
-import type { AssetContext } from '../types/batch'
+import type { AssetContext, BatchJob } from '../types/batch'
 import type { CoverState, Database } from '../types/database'
 import { cached, cachedAssetKeys, cacheAsset, openLibrary } from './batch-store'
 import { clientFor, check } from './cloud'
@@ -134,14 +134,30 @@ export async function coverFiles(owner:string, ids:string[]):Promise<Map<string,
   return files
 }
 
-export async function afterlivePhotos(owner:string, usage:Stats[], count:number, coverId?:string, onlyFavorites=false):Promise<AssetContext['photos']> {
+export async function afterlivePhotos(owner:string, usage:Stats[], count:number, options?:BatchJob['express']):Promise<AssetContext['photos']> {
   const index = await coverIndex(owner)
-  if (coverId) {
-    const row = index.find(row=>row.id===coverId && (row.state==='selected'||row.state==='available'))
-    if (!row) throw new CoverError('La portada individual ya no está disponible. Elige otra.')
-    const file = (await coverFiles(owner,[coverId])).get(coverId)
-    if (!file) throw new CoverError('No se pudo cargar la portada individual. Revisa tu conexión.')
-    return [{file,asset_id:fileKey(row.id),categoria:'afterlive',name:'Portada #'+row.position}]
+  const {coverId, coverIds, onlyFavorites} = options ?? {}
+  const ids = coverId ? [coverId] : coverIds
+  if (ids) {
+    if (!ids.length || ids.length > Math.min(20,count) || new Set(ids).size !== ids.length)
+      throw new CoverError('Revisa la cantidad de portadas distintas para este lote.')
+    // Otra pestaña puede haber enviado una portada a la papelera.
+    const available = new Map(index.filter(row=>row.state==='selected' || row.state==='available').map(row=>[row.id,row]))
+    if (ids.some(id=>!available.has(id)))
+      throw new CoverError(coverId ? 'La portada individual ya no está disponible. Elige otra.'
+        : 'Una portada ya no está disponible. Pulsa «Agregar portada» para reemplazarla.')
+    const picked: AssetContext['photos'] = []
+    for (let i=0; i<ids.length; i+=4) {
+      const group = ids.slice(i,i+4)
+      const files = await coverFiles(owner,group)
+      for (const id of group) {
+        const row = available.get(id)!
+        const file = files.get(id)
+        if (!file) throw new CoverError('No se pudo cargar la portada #'+row.position+'. Revisa tu conexión o elige otra.')
+        picked.push({file,asset_id:fileKey(id),categoria:'afterlive',name:'Portada #'+row.position})
+      }
+    }
+    return picked
   }
   const rows = eligible(index).filter(row=>!onlyFavorites || row.favorite)
   if (onlyFavorites && !rows.length) throw new CoverError('Elige al menos una favorita o vuelve a tus portadas elegidas.')

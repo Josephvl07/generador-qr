@@ -15,9 +15,10 @@ const localBatches = page => page.evaluate(async () => {
   return rows.map(({batchId,level,width,height}) => ({batchId,level,width,height}))
 })
 
-test('los tres niveles y la carga de un QR son las opciones principales en móvil y escritorio', async ({page}) => {
+test('los cuatro niveles y la carga de un QR son las opciones principales en móvil y escritorio', async ({page}) => {
   await enter(page)
   await expect(page.getByRole('button', { name:'Medio', exact:true })).toHaveAttribute('aria-pressed','true')
+  await expect(page.getByRole('button', { name:'Extreme', exact:true })).toBeVisible()
   await expect(page.getByLabel('Archivos de fondo')).toHaveCount(0)
   await expect(page.getByRole('combobox')).toHaveCount(0)
   await expect(page.getByRole('button',{name:'Vertical'})).not.toBeVisible()
@@ -29,6 +30,7 @@ test('los tres niveles y la carga de un QR son las opciones principales en móvi
     const tops = await links.evaluateAll(items=>items.map(item=>Math.round(item.getBoundingClientRect().top)))
     expect(new Set(tops).size).toBe(1)
     await expect(page.getByRole('button',{name:'Subir QR y generar 20 imágenes'})).toBeInViewport()
+    await expect(page.getByRole('button',{name:'Mis QR',exact:true})).toBeInViewport()
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width)
     if (process.env.QR_PREVIEW) await page.screenshot({path:test.info().outputPath('automatic-' + width + '.png'), fullPage:true})
   }

@@ -1,0 +1,79 @@
+@layer components {
+  .cover-modes .custom-covers {
+    flex-basis: 100%; font-size: .88rem; color: var(--quiet); overflow-wrap: anywhere;
+  }
+  body:has(.cover-picker[open]) { overflow: hidden; }
+  .covers.cover-picker[open] {
+    display: flex;
+    flex-direction: column;
+    width: min(52rem,100vw - 1.25rem);
+    height: min(53rem,100dvh - 1.25rem);
+    max-width: none;
+    max-height: none;
+    margin: auto;
+    padding: 1.1rem 1.4rem 1.25rem;
+    border-radius: 1.25rem;
+    background: var(--cover-bg);
+    color: var(--color-ink);
+    box-shadow: 0 1.2rem 5rem #14090040;
+  }
+  .cover-picker::backdrop { background: #150d099e; }
+  .cover-picker header, .cover-picker footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem;
+  }
+  .cover-picker header h2 { font-size: 1.33rem; font-weight: 670; letter-spacing: -.03em; }
+  .cover-picker header button { width: 2.75rem; background: var(--panel, #f6f4f1); }
+  .cover-picker .cover-tools { margin-block: .65rem; font-size: .92rem; font-weight: 600; }
+  .cover-picker .cover-tools input { font-weight: 490; }
+  .cover-picker .cover-tools small { color: var(--quiet); font-size: .86rem; font-weight: 450; }
+  .cover-picker .cover-tabs button { flex: 1; }
+  .cover-picker .cover-pager { position: static; padding: 0 0 .75rem; margin-bottom: 0; }
+  .cover-picker .picker-gallery {
+    flex: 1; min-height: 8rem; overflow: auto; overscroll-behavior: contain;
+    padding: .85rem .38rem; margin-inline: -.38rem;
+  }
+  .cover-picker .cover-grid { grid-template-columns: repeat(5,minmax(0,1fr)); }
+  .cover-picker .cover-card { aspect-ratio: 4/5; scroll-margin-block: 1rem; }
+  .cover-picker .cover-card .cover-caption > span { display: none; }
+  .cover-picker .cover-empty { padding: 2rem .5rem; }
+  .cover-picker footer {
+    border-top: 1px solid var(--line);
+    padding-top: .85rem;
+    font-size: .94rem;
+    font-weight: 600;
+  }
+  .cover-picker footer button {
+    background: var(--color-accent); color: var(--on-accent, white); padding: .6rem 1.1rem;
+  }
+  @media (max-width: 46rem) {
+    .studio .cover-modes:has(.add-cover) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .studio .cover-modes .add-cover:nth-child(3), .cover-modes .custom-covers { grid-column: 1 / -1; }
+    .studio .cover-modes:has(.add-cover) button { min-height: 2.75rem; }
+    .covers.cover-picker[open] { padding: .65rem 1rem 1rem; }
+    .cover-picker .cover-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    .cover-picker .cover-tools label input, .cover-picker .cover-pager input { max-width: 5.25rem; }
+    .cover-picker .cover-pager > div > span { min-width: 0; font-size: .8rem; }
+    .cover-picker .cover-pager > div button { min-width: 2.4rem; }
+    .cover-picker .cover-card .cover-check, .cover-picker .cover-card .cover-star {
+      height: 1.25rem; width: 1.25rem; top: .4rem;
+    }
+    .cover-picker .cover-check { left: .4rem; }
+    .cover-picker .cover-star { right: .4rem; }
+    .cover-picker .cover-star svg { width: .8rem; }
+    .cover-picker .cover-caption { padding: 1rem .4rem .3rem; font-size: .8rem; }
+    .cover-picker footer { font-size: .85rem; }
+    .covers.cover-picker footer button { font-size: .84rem; padding-inline: .65rem; white-space: nowrap; }
+  }
+  @media (max-width: 22rem) {
+    .covers.cover-picker[open] { padding-inline: .65rem; }
+    .cover-picker .cover-tools { font-size: .83rem; }
+    .cover-picker .cover-tools label input { max-width: 4.45rem; }
+    .cover-picker .cover-grid { gap: .62rem; }
+    .cover-picker .cover-pager input { max-width: 4.25rem; }
+    .cover-picker .cover-pager > div button { min-width: 2rem; }
+    .covers.cover-picker .cover-tabs button { font-size: .72rem; }
+  }
+}

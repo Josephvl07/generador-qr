@@ -168,6 +168,9 @@ export async function generate(job: BatchJob, emit: (event: WorkerEvent) => void
   try {
     if (express) {
       photos.push(...await loadPhotos(job))
+      const manualCovers = collection === 'afterlive' && express.coverIds
+      if (manualCovers && photos.length !== manualCovers.length)
+        throw new Error('No se pudieron abrir todas las portadas del lote. Revisa tu selección.')
       const priorUsage = new Map(usage.map(row => [row.asset_id, row]))
       while (hashes.length < count) {
         if (fixed) {
@@ -179,6 +182,7 @@ export async function generate(job: BatchJob, emit: (event: WorkerEvent) => void
           let image: ImageBitmap
           try { image = await createImageBitmap(photo.blob) }
           catch {
+            if (manualCovers) throw new Error('No se pudo abrir ' + photo.name + '. Elige otra portada.')
             photo.preview.close()
             photos.splice(photos.indexOf(photo),1)
             continue

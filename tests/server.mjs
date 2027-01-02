@@ -17,7 +17,7 @@ const thumbnail = { bytes: await readFile(new URL('./fixtures/costa.webp', impor
 
 function newLibrary() {
   return { rows: new Map(), objects: new Map(), uploads: 0, active: 0, maxConcurrent: 0,
-    history:new Map(), backgrounds:new Map(), usage:new Map() }
+    history:new Map(), backgrounds:new Map(), usage:new Map(), qrImports:new Map(), qrFiles:new Map() }
 }
 
 function sortedRows(library) {
@@ -30,6 +30,7 @@ function state(library) {
     rows: sortedRows(library), objects: [...library.objects.keys()],
     uploads: library.uploads, maxConcurrent: library.maxConcurrent,
     history:[...library.history.values()], backgrounds:[...library.backgrounds.values()], usage:[...library.usage.values()],
+    qrImports:[...library.qrImports.values()], qrFiles:[...library.qrFiles.keys()],
   }
 }
 
@@ -57,8 +58,10 @@ function seed(library, count) {
 function filterRows(library, params) {
   const owner = params.get('owner_id')
   const level = params.get('level')
+  const legacy = params.get('qr_legacy')
   const id = params.get('id')
   const dates = params.getAll('created_at')
+  const offset = Number(params.get('offset') ?? 0)
   const cursor = params.get('or')?.replaceAll('"', '').match(
     /^\(created_at\.lt\.([^,]+),and\(created_at\.eq\.([^,]+),id\.lt\.([^)]+)\)\)$/,
   )
@@ -67,6 +70,7 @@ function filterRows(library, params) {
     if (owner && owner !== 'eq.' + row.owner_id) return false
     if (id && (id.startsWith('in.(') ? !id.slice(4,-1).split(',').includes(row.id) : id !== 'eq.' + row.id)) return false
     if (level && level !== 'eq.' + row.level) return false
+    if (legacy && legacy !== 'eq.' + !!row.qr_legacy) return false
     const time = Date.parse(row.created_at)
     for (const date of dates) {
       if (date.startsWith('gte.') && time < Date.parse(date.slice(4))) return false
@@ -74,7 +78,7 @@ function filterRows(library, params) {
     }
     return !cursor || time < Date.parse(cursor[1]) ||
       (time === Date.parse(cursor[2]) && row.id < cursor[3])
-  }).slice(0, Number(params.get('limit') ?? 20))
+  }).slice(offset, offset + Number(params.get('limit') ?? 20))
 }
 
 function validPath(path) {
@@ -131,6 +135,33 @@ async function testApi(req, res, next) {
     return send(200, [{ user_id: user.id }])
   }
   if (pathname === '/__test/state' && req.method === 'GET') return send(200, state(library))
+  if (pathname === '/rest/v1/qr_imports') {
+    const rows = library.qrImports
+    const owner = searchParams.get('owner_id')
+    const digest = searchParams.get('digest')
+    if (req.method === 'GET') {
+      const from = Number(searchParams.get('offset') ?? 0)
+      return send(200, [...rows.values()]
+        .filter(row => (!owner || owner === 'eq.' + row.owner_id) && (!digest || digest === 'eq.' + row.digest))
+        .sort((a, b) => a.digest.localeCompare(b.digest))
+        .slice(from, from + Number(searchParams.get('limit') ?? 1000)))
+    }
+    if (req.method === 'PATCH') {
+      if (owner !== 'eq.' + user.id || !digest?.startsWith('eq.')) return send(403, {})
+      const row = rows.get(digest.slice(3))
+      const body = await new Response(req).json()
+      if (!body.name || Object.keys(body).length !== 1) return send(400, {})
+      if (!row) return send(200, [])
+      row.name = body.name
+      return send(200, [row])
+    }
+    if (req.method !== 'POST') return send(403, {})
+    const row = await new Response(req).json()
+    if (row.owner_id !== user.id || !/^[a-f0-9]{64}$/.test(row.digest) || !row.name) return send(403, {})
+    if (rows.has(row.digest)) return send(409, { code:'23505', message:'qr_imports_pkey' })
+    rows.set(row.digest, { created_at:new Date().toISOString(), ...row })
+    return send(201, [rows.get(row.digest)])
+  }
   if (pathname === '/rest/v1/rpc/qr_publication_queue' && req.method === 'POST') {
     // Las pruebas de la cola activan la RPC de PostgreSQL con __test/seed?queue=1.
     const args = await new Response(req).json()
@@ -174,6 +205,16 @@ async function testApi(req, res, next) {
     const count = Number(searchParams.get('count') ?? 21)
     if (!Number.isInteger(count) || count < 0 || count > 500) return send(400, { message: 'Número de filas inválido' })
     seed(library, count)
+    if (searchParams.get('legacy') === '1') {
+      // Dos tandas distintas contienen el mismo QR de texto. Los PNG ya están en seed().
+      const first = randomUUID()
+      let index = 0
+      for (const row of library.rows.values()) {
+        row.qr_legacy = true
+        row.scan_ok = true
+        row.batch_id = index++ < 2 ? first : randomUUID()
+      }
+    }
     if (searchParams.get('queue') === '1') {
       const { queueDatabase } = await import('./queue-fixture.mjs')
       library.queue = await queueDatabase(user.id, randomUUID())
@@ -243,30 +284,37 @@ async function testApi(req, res, next) {
     if (!Array.isArray(prefixes) || !prefixes.every(validPath)) return send(403, { message: 'Ruta denegada' })
     return send(200, prefixes.filter(path => library.objects.delete(path)).map(name => ({ name })))
   }
-  const key = pathname.match(/^\/storage\/v1\/object\/(?:authenticated\/)?(?:images|backgrounds)\/(.+)$/)?.[1]
-  if (key) {
-    const path = decodeURIComponent(key)
+  const object = pathname.match(/^\/storage\/v1\/object\/(?:authenticated\/)?(images|backgrounds|qr-imports)\/(.+)$/)
+  if (object) {
+    const bucket = object[1]
+    const path = decodeURIComponent(object[2])
     if (!validPath(path)) return send(403, { message: 'Ruta denegada' })
+    const qr = bucket === 'qr-imports'
+    if (qr && !/^[a-f0-9]{64}\.png$/.test(path.slice(user.id.length+1))) return send(403, {})
+    const files = qr ? library.qrFiles : library.objects
     if (req.method === 'GET') {
-      const file = library.objects.get(path)
+      const file = files.get(path)
       if (!file) return send(404, { error: 'not_found', message: 'Object not found', statusCode: '404' })
       res.writeHead(200, { 'Content-Type': file.type, 'Cache-Control': 'no-store' })
       return res.end(file.bytes)
     }
     if (req.method === 'POST') {
-      library.active++
-      library.maxConcurrent = Math.max(library.active, library.maxConcurrent)
+      if (!qr) {
+        library.active++
+        library.maxConcurrent = Math.max(library.active, library.maxConcurrent)
+      }
       try {
         const file = await readUpload(req)
-        if (library.objects.has(path) && req.headers['x-upsert'] !== 'true') {
+        if (qr && (file.type !== 'image/png' || req.headers['x-upsert'] === 'true')) return send(403, {})
+        if (files.has(path) && req.headers['x-upsert'] !== 'true') {
           return send(409, { error: 'Duplicate', message: 'Object already exists', statusCode: '409' })
         }
         // Un solapamiento real debe quedar registrado incluso con archivos pequeños en localhost.
         await delay(15)
-        library.objects.set(path, file)
-        library.uploads++
-        return send(200, { Key: 'images/' + path, Id: randomUUID() })
-      } finally { library.active-- }
+        files.set(path, file)
+        if (!qr) library.uploads++
+        return send(200, { Key: bucket + '/' + path, Id: randomUUID() })
+      } finally { if (!qr) library.active-- }
     }
   }
   return send(404, {})

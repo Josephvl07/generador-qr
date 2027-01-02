@@ -53,7 +53,10 @@ export type BatchJob = BatchSettings & {
   design?: DesignerJob
   reference?: File
   seed: number
-  express?: { maxConsecutive: number; poolSize: number; collection?: Collection; coverId?: string; onlyFavorites?: boolean }
+  express?: {
+    maxConsecutive: number; poolSize: number; collection?: Collection
+    coverId?: string; coverIds?: string[]; onlyFavorites?: boolean
+  }
   assets?: AssetContext
 }
 
