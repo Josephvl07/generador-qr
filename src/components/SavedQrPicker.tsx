@@ -9,8 +9,7 @@ export function useQrLibrary(owner:string) {
   const [rows,setRows] = useState<SavedQr[]>([])
   const [issue,setIssue] = useState('')
   const [progress,setProgress] = useState('')
-  const [opened,setOpened] = useState(false)
-  const [refresh,setRefresh] = useState(0)
+  const launch = useRef<()=>void>(()=>{})
   const pending = rows.filter(r=>r.pending).length
 
   useEffect(()=>{
@@ -29,15 +28,20 @@ export function useQrLibrary(owner:string) {
   },[owner])
 
   useEffect(()=>{
-    if (!opened) return
     const stop = new AbortController()
-    const recover = ()=>void recoverPrevious(owner,stop.signal,setProgress).catch(()=>{
-      if (!stop.signal.aborted) setProgress('La recuperación continuará al volver a abrir Mis QR con conexión.')
-    })
-    recover()
+    let running = false
+    function recover() {
+      if (running || !navigator.onLine || stop.signal.aborted) return
+      running = true
+      void recoverPrevious(owner,stop.signal,setProgress).catch(()=>{
+        if (!stop.signal.aborted) setProgress('La recuperación continuará al volver a abrir Mis QR con conexión.')
+      }).finally(()=>{running=false})
+    }
+    launch.current = recover
+    const timer = window.setTimeout(recover,3000)
     window.addEventListener('online',recover)
-    return ()=>{ stop.abort(); window.removeEventListener('online',recover) }
-  },[owner,opened,refresh])
+    return ()=>{ clearTimeout(timer); stop.abort(); window.removeEventListener('online',recover) }
+  },[owner])
 
   async function save(file:File) {
     try { await storeQr(owner,file); setIssue('') }
@@ -45,8 +49,7 @@ export function useQrLibrary(owner:string) {
   }
 
   async function load() {
-    setOpened(true)
-    if (opened && !progress.startsWith('Buscando')) setRefresh(n=>n+1)
+    launch.current()
     if (navigator.onLine) void retryQrUploads(owner).catch(()=>{})
     try { setRows(await qrList(owner)); setIssue('') }
     catch { setIssue('Solo se muestran los QR disponibles en este dispositivo.') }

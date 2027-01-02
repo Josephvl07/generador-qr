@@ -68,9 +68,10 @@ async function legacySources(owner:string) {
 }
 
 export async function recoverPrevious(owner:string,signal:AbortSignal,progress:(info:string)=>void) {
-  if (!navigator.onLine) return
+  const completed = 'qr:legacy:complete'
+  if (!navigator.onLine || await cached(owner,completed)) return
+  signal.throwIfAborted()
   const groups = await legacySources(owner)
-  if (!groups.size) return
   let count = 0, missed = 0
   for (const [group,items] of groups) {
     signal.throwIfAborted()
@@ -103,5 +104,6 @@ export async function recoverPrevious(owner:string,signal:AbortSignal,progress:(
     }
     if (!found) missed++
   }
+  if (!missed) await cacheAsset(owner,completed,true)
   progress(missed ? 'No se pudo leer el QR en '+missed+' de '+groups.size+' grupos antiguos. Puedes volver a importar sus PNG.' : '')
 }

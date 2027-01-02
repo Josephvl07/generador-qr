@@ -27,7 +27,7 @@ Al importar un PNG en Original, Prueba individual, Usar mis fotos o Diseñador Q
 
 Sin conexión, los originales quedan en IndexedDB para sincronizarse cuando regrese la red. En un segundo dispositivo abre **Mis QR** con conexión para descargar los archivos que quieras reutilizar. Si dos archivos tienen el mismo nombre, la miniatura y el identificador corto permiten distinguirlos.
 
-Al abrir **Mis QR**, el navegador intenta recuperar los códigos anteriores a la migración. Prueba primero las miniaturas y después los PNG privados, agrupados por lote. Reconstruye un QR clásico de nivel H y comprueba sus bytes sin abrir el enlace. Estos archivos llevan el nombre **Recuperado**. Si no queda una composición legible, si los datos no caben con nivel H o si quieres el aspecto original, vuelve a importar el PNG. La recuperación puede continuar con el diálogo cerrado y se reanuda al volver a abrirlo.
+Al entrar en tu cuenta con conexión, el navegador intenta recuperar los códigos anteriores a la migración. Prueba primero las miniaturas y después los PNG privados, agrupados por lote. Reconstruye un QR clásico de nivel H y comprueba sus bytes sin abrir el enlace. Estos archivos llevan el nombre **Recuperado**. Si no queda una composición legible, si los datos no caben con nivel H o si quieres el aspecto original, vuelve a importar el PNG. La recuperación puede continuar con el diálogo cerrado y se reanuda al volver a abrirlo.
 
 ### Diseñador QR
 

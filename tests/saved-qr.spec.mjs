@@ -121,7 +121,7 @@ test('una caída después de subir el PNG permite recuperar su registro al recar
   await expect(generated(page)).toBeEnabled()
 })
 
-test('recupera un QR de texto de dos tandas antiguas, conserva su contenido y admite cambiar el nombre', async ({ page }) => {
+test('al entrar recupera un QR de texto de dos tandas antiguas, conserva su contenido y admite cambiar el nombre', async ({ page }) => {
   await page.evaluate(async () => {
     const { getSession } = await import('/src/lib/auth.ts')
     const session = await getSession()
@@ -130,6 +130,7 @@ test('recupera un QR de texto de dos tandas antiguas, conserva su contenido y ad
     })
     if (!response.ok) throw new Error('Error de preparación del historial')
   })
+  await expect.poll(async () => (await cloud(page)).qrImports.length,{timeout:15000}).toBe(1)
   await button(page, 'Mis QR').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('button', { name:/^Cambiar nombre de Recuperado/ }).click()
