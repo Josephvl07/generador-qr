@@ -73,7 +73,6 @@ test('Mis QR conserva los PNG distintos de Original y Diseñador, incluso en un 
   try {
     const mobile = await other.newPage()
     await mobile.goto(new URL('/', page.url()).href)
-    await button(mobile, 'Paisajes').click()
     await choose(mobile, second.name)
     await expect(mobile.getByText(second.name, { exact:true })).toBeVisible()
     await expect(generated(mobile)).toBeEnabled()

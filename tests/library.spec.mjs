@@ -153,3 +153,45 @@ test.describe('Descargas móviles', () => {
     await checkPng(download)
   })
 })
+
+test('las imágenes antiguas hechas con fondos predeterminados siguen en la Biblioteca, las estadísticas y la cola', async ({ page }) => {
+  const used = [['Costa turquesa', 'paisajes', 3], ['Nubes de coral', 'cielos', 2], ['Acuarela 1K7', 'procedural', 1]]
+  await page.route('**/rest/v1/asset_usage*', route => route.fulfill({ json: used.map(([name, categoria, veces_usado]) => ({
+    asset_id: 'antiguo-' + categoria, name, categoria, veces_usado, ultima_fecha: '2026-12-28T12:00:00Z',
+  })) }))
+  await page.goto('/')
+  await page.getByLabel('Correo electrónico').fill('demo@qr.test')
+  await page.getByLabel('Contraseña', { exact: true }).fill('solo-local')
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click()
+  const library = page.getByRole('link', { name: 'Biblioteca' })
+  await expect(library).toBeVisible()
+  const rows = await page.evaluate(async () => {
+    const session = await (await import('/src/lib/auth.ts')).getSession()
+    const seed = await fetch('/__test/seed?queue=1&count=7', { method: 'POST', headers: { Authorization: 'Bearer ' + session.access_token } })
+    if (!seed.ok) throw new Error('No se pudo preparar la biblioteca de prueba.')
+    return (await seed.json()).rows
+  })
+  await library.click()
+  const names = page.locator('.library-item strong')
+  await expect(names).toHaveText(rows.map(background))
+  await expect(page.locator('.library-item img')).toHaveCount(7)
+  const dialog = page.getByRole('dialog')
+  for (const [categoria, label] of [['paisajes', 'Paisajes naturales'], ['procedural', 'Fondos generados']]) {
+    const row = rows.find(item => item.categoria === categoria)
+    await page.locator('.library-item').filter({ hasText: background(row) }).click()
+    await expect(dialog.getByAltText('Variante de ' + background(row))).toBeVisible()
+    await expect(dialog.getByText(label, { exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Cerrar vista' }).click()
+  }
+  await page.getByRole('combobox', { name: 'Nivel' }).selectOption('Conservador')
+  await expect(names).toHaveText(rows.filter(row => row.level === 'Conservador').map(background))
+  await page.getByText('Estadísticas de fondos').click()
+  await expect(page.locator('.usage-breakdown section').nth(1).locator('li'))
+    .toHaveText(['Paisajes naturales3 usos', 'Cielos y atardeceres2 usos', 'Fondos generados1 uso'])
+  await page.getByRole('button', { name: 'Cola de publicación' }).click()
+  const next = page.locator('.queue-next .queue-current')
+  await expect(next).toContainText('Paisajes naturales')
+  await expect(next).toContainText('Fondo 01.jpg')
+  await page.getByRole('button', { name: 'Consumir', exact: true }).click()
+  await expect(next).toContainText('Texturas')
+})

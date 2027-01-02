@@ -51,6 +51,8 @@
   --accent-text: #ffad92;
   --on-accent: #31160e;
   --error-text: #ffa491;
+  --sample-light: #8c827a;
+  --sample-shade: #575049;
   background-color: var(--page);
 
   & body, .studio { background-color: var(--page); color: var(--color-ink); }

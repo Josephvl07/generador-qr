@@ -1,6 +1,6 @@
 import { luminance } from './canvas'
 import { analyze, context, frame } from './renderer'
-import { mulberry32, parameters, placement, type Height, type Level } from './variants'
+import { parameters, placement, type Height, type Level } from './variants'
 
 export type Usage = {
   asset_id: string
@@ -93,68 +93,4 @@ export function chooseCandidate(candidates: Candidate[], usage: Usage[], counts:
     if (draw <= 0) return item.candidate
   }
   return top.at(-1)!.candidate
-}
-
-// Pigmentos ordenados de la sombra a la luz. Cada semilla mezcla otra orientación,
-// escala de manchas, densidad de pigmento y distribución de la luz.
-const washes = [
-  ['#233e57', '#5ca6a4', '#a6d7c2', '#ffe3ae', '#e78159'],
-  ['#733854', '#c96558', '#e7a477', '#ffe2b0', '#7989ac'],
-  ['#174760', '#5184ac', '#9cbcdc', '#f3e3d5', '#de958b'],
-  ['#393b5f', '#8175b1', '#c091b6', '#f3d4cd', '#68a9b1'],
-  ['#215045', '#728d6a', '#b3bb7b', '#ffedb5', '#d28152'],
-  ['#583e33', '#aa7751', '#d4a97e', '#faeacb', '#779590'],
-]
-
-export function procedural(seed: number): OffscreenCanvas {
-  const rng = mulberry32(seed)
-  const colors = washes[Math.floor(rng() * washes.length)]
-  const watercolor = rng() < .55
-  const ctx = context(1080)
-  const direction = rng() * 2 * Math.PI
-  const dx = Math.cos(direction) * 600, dy = Math.sin(direction) * 600
-  const sky = ctx.createLinearGradient(540 - dx, 540 - dy, 540 + dx, 540 + dy)
-  sky.addColorStop(0, colors[0])
-  sky.addColorStop(.27 + rng() * .25, colors[1])
-  sky.addColorStop(.6 + rng() * .2, colors[2])
-  sky.addColorStop(1, colors[3])
-  ctx.fillStyle = sky
-  ctx.fillRect(0, 0, 1080, 1080)
-  const layers = watercolor ? 21 : 8
-  for (let i = 0; i < layers; i++) {
-    const color = colors[i < 2 ? 4 : Math.floor(rng() * colors.length)]
-    const radius = watercolor ? 140 + rng() * 345 : 340 + rng() * 470
-    ctx.save()
-    ctx.translate(1080 * rng(), 1080 * rng())
-    ctx.rotate(2 * Math.PI * rng())
-    ctx.scale(radius, radius * (.46 + .92 * rng()))
-    const stain = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
-    stain.addColorStop(0, color)
-    if (watercolor) {
-      stain.addColorStop(.45, color + '92')
-      stain.addColorStop(.71, color + '4a')
-      stain.addColorStop(.79, color + '58')
-    }
-    stain.addColorStop(1, color + '00')
-    ctx.fillStyle = stain
-    ctx.globalAlpha = watercolor ? .34 + rng() * .36 : .5 + rng() * .38
-    ctx.fillRect(-1, -1, 2, 2)
-    ctx.restore()
-  }
-  // Grano de papel de ruido triangular. La textura cubre todo el lienzo.
-  const paper = context(247)
-  const grain = paper.createImageData(247, 247)
-  for (let i = 0; i < grain.data.length; i += 4) {
-    const gray = 128 + (rng() - rng()) * (watercolor ? 26 : 16)
-    grain.data[i] = grain.data[i + 1] = grain.data[i + 2] = gray
-    grain.data[i + 3] = 255
-  }
-  paper.putImageData(grain, 0, 0)
-  ctx.globalCompositeOperation = 'overlay'
-  ctx.globalAlpha = .54
-  ctx.fillStyle = ctx.createPattern(paper.canvas, 'repeat')!
-  ctx.fillRect(0, 0, 1080, 1080)
-  ctx.globalCompositeOperation = 'source-over'
-  ctx.globalAlpha = 1
-  return ctx.canvas
 }

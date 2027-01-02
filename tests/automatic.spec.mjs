@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { serveCovers } from './covers-fixture.mjs'
 
 const enter = async page => {
   await page.goto('/')
@@ -51,8 +52,8 @@ test('los cuatro niveles y la carga de un QR son las opciones principales en mó
 test('un QR genera una tanda automática, permite cambiar de camuflaje y repetir mientras hay subidas pendientes', async ({ page }) => {
   test.setTimeout(125_000)
   await page.setViewportSize({width:390,height:844})
+  await serveCovers(page)
   await enter(page)
-  await page.getByRole('button',{name:'Variados',exact:true}).click()
   await page.route('**/storage/v1/object/images/**', route => route.abort('failed'))
   const file = page.getByLabel('Archivo QR',{exact:true})
   await file.setInputFiles({ name:'foto.png', mimeType:'image/png', buffer:Buffer.from('Otro archivo') })

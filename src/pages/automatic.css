@@ -3,21 +3,10 @@
   .auto-heading { margin-bottom: 2rem; }
   .auto-heading h1 { font-size: clamp(2rem, 3.4vw, 2.625rem); }
   .auto-heading h1 span { white-space: nowrap; }
-  .collection-bar, .collection-choices, .collection-note, .collection-choices button, .collection-note a {
-    display: flex; align-items: center;
-  }
-  .collection-bar { margin-top: 1.3rem; gap: .75rem 1.35rem; flex-wrap: wrap; }
-  .collection-choices { border-radius: .88rem; border: 1px solid var(--line); padding: .24rem; gap: .16rem; }
-  .collection-choices button, .collection-note a {
-    justify-content: center; font-size: .92rem; gap: .42rem; font-weight: 650; letter-spacing: -.015em;
-  }
-  .collection-choices button { padding: .6rem 1rem; border-radius: .68rem; color: var(--quiet); }
-  .collection-choices button:hover, .collection-note a { color: var(--tint); }
-  .collection-note a { min-height: 2rem; }
-  .collection-note a:hover { text-decoration: underline; }
-  .collection-choices button[aria-pressed=true] { background: var(--color-accent); color: var(--on-accent,#fff); }
-  .collection-choices button:disabled { cursor: wait; }
-  .collection-note { gap: 1rem; font-size: .89rem; color: var(--quiet); }
+  .cover-count, .cover-count a { display: flex; align-items: center; }
+  .cover-count { margin-top: .7rem; gap: .25rem 1rem; flex-wrap: wrap; font-size: .95rem; color: var(--quiet); }
+  .cover-count a { min-height: 2rem; gap: .42rem; font-weight: 650; letter-spacing: -.015em; color: var(--tint); }
+  .cover-count a:hover { text-decoration: underline; }
   .auto-workspace, .auto-formats {
     display: grid;
     grid-template-columns: 1.23fr 1fr;
@@ -61,7 +50,8 @@
     aspect-ratio: 1.22;
     border-radius: .74rem;
     overflow: hidden;
-    background: linear-gradient(#35160610,#35160650), url('../assets/atardecer.webp') center 72% / cover;
+    /* Sin portada, un tono medio deja ver tanto la muestra clara como la oscura. */
+    background: linear-gradient(150deg, var(--sample-light,#b3aba4), var(--sample-shade,#7d736b)) center / cover;
   }
   .camouflage-preview img { height: 67%; position: absolute; filter: drop-shadow(0 1px 2px #240c0455); }
   .camouflage-options button:nth-child(2) img { height: 53%; opacity: .86; }
@@ -172,13 +162,8 @@
     .automatic { margin-block: 1.4rem 1.5rem; }
     .auto-heading { margin-bottom: 1.4rem; }
     .auto-heading h1 { font-size: clamp(1.55rem, 7.1vw, 2rem); }
-    .collection-bar { margin-top: 1rem; gap: .25rem; }
-    .collection-choices,.collection-note { width: 100%; }
-    .collection-choices button { padding: .62rem .1rem; flex: 1; gap: .28rem; font-size: clamp(.78rem,3.6vw,.92rem); }
-    .collection-note { justify-content: space-between; gap: .25rem; min-height: 2rem; }
-    .collection-note,.collection-note a { font-size: clamp(.75rem,3.45vw,.87rem); }
-    .collection-choices svg { width: 1rem; }
-    .collection-note a { gap: .25rem; }
+    .cover-count { margin-top: .4rem; justify-content: space-between; gap: .25rem; font-size: clamp(.8rem,3.6vw,.92rem); }
+    .cover-count a { gap: .3rem; }
     .auto-heading { margin-bottom: 1.05rem; }
     .auto-workspace, .auto-formats { grid-template-columns: minmax(0, 1fr); gap: 1.3rem; }
     .auto-formats { padding: .9rem; }
@@ -205,7 +190,6 @@
   }
   @media (max-width: 30rem) {
     .auto-heading h1 span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-    .automatic .collection-bar { margin-top:.7rem; }
     .auto-workspace { gap:.9rem; }
     .auto-label { margin-bottom:.45rem; }
     .auto-drop .import-zone { padding-block:.5rem; min-height:6rem; }

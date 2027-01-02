@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Check, Download, X } from 'lucide-react'
+import { Check, Download, Image as Photo, X } from 'lucide-react'
 import { OUTPUT_SIZE } from '../lib/canvas'
 import { isMobile, savePng } from '../lib/download'
 import { MAX_RETRY_DISTANCE, SCAN_WIDTH, type ScanResult } from '../lib/qr'
-import landscape from '../assets/atardecer.webp'
 
 export function useBlobUrl(blob?: Blob) {
   const [url, setUrl] = useState<string>()
@@ -60,7 +59,7 @@ export function Preview({ background, output }: { background?: File; output?: Ou
           ? <img className="size-full object-cover" src={url} alt={output ? 'Composición de prueba con QR' : 'Fondo seleccionado'} />
           : <div className="empty-content">
             <div className="example-stack" aria-hidden="true">
-              <img alt="" src={landscape} />
+              <span><Photo size={38} strokeWidth={1.5} /></span>
               <img alt="" src="/marca.svg" />
             </div>
             <p>Tu imagen aparecerá aquí</p>

@@ -1,103 +1,30 @@
 import { test, expect } from '@playwright/test'
+import { serveCovers } from './covers-fixture.mjs'
 
 const qr = 'tests/fixtures/qr.png'
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const upload = page => page.getByLabel('Archivo QR', { exact: true }).setInputFiles(qr)
 
-// Solo imágenes sintéticas, con los UUID y posiciones del índice de prueba.
-async function covers(page) {
-  const images = await page.evaluate(() => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 810
-    canvas.height = 1080
-    const ctx = canvas.getContext('2d')
-    return Array.from({ length: 59 }, (_, i) => {
-      const hue = (i * 137) % 360
-      const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height)
-      gradient.addColorStop(0, 'hsl(' + hue + ', 55%, 68%)')
-      gradient.addColorStop(1, 'hsl(' + (hue + 60) + ', 45%, 52%)')
-      ctx.fillStyle = gradient
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
-      ctx.fillStyle = '#fff6'
-      ctx.beginPath()
-      ctx.arc((i * 113) % 810, (i * 211) % 1080, 150 + (i % 6) * 24, 0, 2 * Math.PI)
-      ctx.fill()
-      return canvas.toDataURL('image/jpeg', .8).split(',')[1]
-    })
-  })
-  return images.map((jpeg_base64, i) => ({
-    id: '00000000-0000-0000-0000-' + String(i + 1).padStart(12, '0'),
-    position: i + 1, state: 'available', favorite: false, jpeg_base64,
-  }))
-}
-
-async function enter(page, withCovers = false, catalogSize = 59) {
-  const traffic = { external: [], downloads: [], catalog: 0 }
+async function enter(page, size = 0) {
+  const external = []
   // Bloquear también la red de los workers. Cada prueba debe funcionar solo en localhost.
   await page.context().route(url => /^https?:$/.test(url.protocol) && url.hostname !== '127.0.0.1', route => {
-    traffic.external.push(new URL(route.request().url()).hostname)
+    external.push(new URL(route.request().url()).hostname)
     return route.abort()
   })
   await page.goto('/')
-  const data = withCovers ? await covers(page) : []
-  const photos = withCovers ? Array.from({length:catalogSize}, (_,i) => ({
-    ...data[i%data.length], position:i+1, id:'00000000-0000-0000-0000-'+String(i+1).padStart(12,'0'),
-  })) : []
-  await page.route('**/rest/v1/qr_covers*', async route => {
-    const request = route.request()
-    const params = new URL(request.url()).searchParams
-    expect(request.headers().authorization).toMatch(/^Bearer /)
-    if (request.method()==='PATCH') {
-      const patch = request.postDataJSON()
-      const {state, favorite} = patch
-      const ids = params.get('id').slice(4,-1).split(',')
-      const changed = photos.filter(row => ids.includes(row.id) && row.state!=='removed')
-      expect(params.get('select')).toBe('id')
-      if (favorite!==undefined) {
-        expect(typeof favorite).toBe('boolean')
-        expect(params.get('state')).toBe('eq.selected')
-        expect(changed.every(row=>row.state==='selected')).toBe(true)
-      } else if (state==='removed') {
-        expect(params.get('state')).toBe('eq.trash')
-        expect(changed.every(row=>row.state==='trash')).toBe(true)
-      }
-      for (const row of changed) {
-        Object.assign(row,patch)
-        if (row.state!=='selected') row.favorite = false
-      }
-      return route.fulfill({json:changed.map(({id})=>({id}))})
-    }
-    expect(request.method()).toBe('GET')
-    expect(params.get('select')).toBe('id,position,state,favorite')
-    traffic.catalog++
-    const offset = Number(params.get('offset') ?? 0)
-    const limit = Number(params.get('limit') ?? 1000)
-    const rows = photos.slice(offset, offset + limit).map(({ id, position, state, favorite }) => ({ id, position, state, favorite }))
-    return route.fulfill({ json: rows })
-  })
-  await page.route('**/functions/v1/qr-covers*', async route => {
-    const request = route.request()
-    expect(request.method()).toBe('POST')
-    expect(request.headers().authorization).toMatch(/^Bearer /)
-    const { ids, sync } = request.postDataJSON()
-    if (sync === true) return route.fulfill({ json: { added: 0 } })
-    expect(Array.isArray(ids) && ids.length > 0).toBe(true)
-    const found = photos.filter(photo => ids.includes(photo.id)).map(({ id, jpeg_base64 }) => ({ id, jpeg_base64 }))
-    expect(found).toHaveLength(ids.length)
-    traffic.downloads.push(...ids)
-    return route.fulfill({ json: { covers: found } })
-  })
+  const { photos, traffic } = await serveCovers(page, size)
   await page.getByLabel('Correo electrónico').fill('demo@qr.test')
   await page.getByLabel('Contraseña', { exact: true }).fill('solo-local')
   await button(page, 'Iniciar sesión').click()
-  await expect(button(page, 'afterlive')).toHaveAttribute('aria-pressed', 'true')
-  return { traffic, photos }
+  await expect(button(page, 'Subir QR y generar 20 imágenes')).toBeVisible()
+  return { photos, traffic: Object.assign(traffic, { external }) }
 }
 
 test('galería privada en móvil, selección entre páginas, restaurar y retirar del generador', async ({page})=>{
   test.setTimeout(80_000)
   await page.setViewportSize({width:360,height:800})
-  const {photos,traffic} = await enter(page,true,2626)
+  const {photos,traffic} = await enter(page,2626)
   const click = name=>button(page,name).click()
   const mark = number=>click('Marcar portada #'+number)
   const jump = async number=>{
@@ -182,7 +109,7 @@ async function results(page, total) {
 
 test('favoritas persistentes, filtro y lote con una portada individual sin cambiar las elegidas', async ({ page }) => {
   test.setTimeout(85_000)
-  const { photos, traffic } = await enter(page, true)
+  const { photos, traffic } = await enter(page, 59)
   const click = name => button(page, name).click()
   const mark = number => click('Marcar portada #' + number)
   const selected = () => photos.filter(row => row.state === 'selected').map(row => row.position)
@@ -231,7 +158,7 @@ test('favoritas persistentes, filtro y lote con una portada individual sin cambi
     const { prepareAssets } = await import('/src/lib/assets.ts')
     const { photos } = await prepareAssets({
       ownerId: (await getSession()).user.id, backgrounds: [], count: 20,
-      express: { collection: 'afterlive', onlyFavorites: true, maxConsecutive: 1, poolSize: 5 },
+      express: { onlyFavorites: true, maxConsecutive: 1, poolSize: 5 },
     })
     return photos.map(row => row.asset_id)
   })
@@ -253,7 +180,7 @@ test('favoritas persistentes, filtro y lote con una portada individual sin cambi
 
 test('afterlive por defecto, un QR para 60 imágenes, rotación de 59 portadas y caché sin red', async ({ page, context }) => {
   test.setTimeout(185_000)
-  const { traffic, photos } = await enter(page, true)
+  const { traffic, photos } = await enter(page, 59)
   const catalog = new Set(photos.map(photo => 'afterlive-' + photo.id))
   expect(catalog.size).toBe(59)
   const used = new Set()
@@ -289,7 +216,7 @@ test('afterlive por defecto, un QR para 60 imágenes, rotación de 59 portadas y
     const { prepareAssets } = await import('/src/lib/assets.ts')
     const { photos } = await prepareAssets({
       ownerId: (await getSession()).user.id, backgrounds: [], count: 20,
-      express: { collection: 'afterlive', maxConsecutive: 1, poolSize: 5 },
+      express: { maxConsecutive: 1, poolSize: 5 },
     })
     return photos.filter(p => p.file?.type === 'image/jpeg' && p.file.size > 0).map(p => p.asset_id)
   })
@@ -299,35 +226,94 @@ test('afterlive por defecto, un QR para 60 imágenes, rotación de 59 portadas y
   expect(traffic.external).toEqual([])
 })
 
-test('Paisajes genera 20 imágenes solo con las fotografías de paisajes y cielos del pack', async ({ page }) => {
-  test.setTimeout(65_000)
-  const { traffic } = await enter(page)
-  await button(page, 'Paisajes').click()
-  await expect(button(page, 'Paisajes')).toHaveAttribute('aria-pressed', 'true')
-  await expect(button(page, 'afterlive')).toHaveAttribute('aria-pressed', 'false')
-  await page.getByRole('link',{name:'afterlive',exact:true}).click()
-  await page.getByRole('link',{name:'Usar en el generador'}).click()
-  await expect(button(page,'afterlive')).toHaveAttribute('aria-pressed','true')
-  await button(page,'Paisajes').click()
-  await upload(page)
-  const rows = await results(page, 20)
-  const allowed = await page.evaluate(async () => {
-    const { pack } = await import('/src/lib/catalog.ts')
-    return pack.filter(photo => ['paisajes','cielos'].includes(photo.categoria)).map(photo => photo.asset_id)
-  })
-  expect(new Set(rows.map(row => row.asset_id))).toEqual(new Set(allowed))
-  expect(rows.every(row => row.asset_id.startsWith('pack-' + row.categoria + '-'))).toBe(true)
-  expect(traffic.downloads).toEqual([])
+// Las fotos incluidas en la app dejaron de ser una opción. Quedan solo las portadas.
+const retired = /paisajes|variados/i
+
+test('Original y Diseñador solo ofrecen portadas de afterlive en móvil y escritorio', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { traffic } = await enter(page, 59)
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    for (const screen of ['Original', 'Diseñador QR']) {
+      await page.getByRole('link', { name: screen, exact: true }).click()
+      const modes = page.getByRole('group', { name: 'Portadas para el lote' })
+      await expect(modes.getByRole('button')).toHaveText(['Todas', 'Portada individual', 'Agregar portada'])
+      await expect(button(page, 'Todas')).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByText(/^59 portadas/).filter({ visible: true })).toHaveCount(1)
+      await expect(page.getByRole('link', { name: 'Elegir portadas' })).toBeVisible()
+      // Las dos pantallas siguen montadas. Revisar también la que está oculta.
+      await expect(page.getByText(retired)).toHaveCount(0)
+      expect((await page.locator('option').allTextContents()).filter(text => retired.test(text))).toEqual([])
+      await expect(page.getByLabel(/^Fondos (automáticos|del diseñador)$/)).toHaveCount(0)
+      await expect(page.locator('select').filter({ visible: true })).toHaveCount(screen === 'Original' ? 0 : 2)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    }
+  }
   expect(traffic.external).toEqual([])
 })
 
-test('sin portadas afterlive avisa en pantalla y no genera con otra colección', async ({ page }) => {
-  const { traffic } = await enter(page)
+test('una preferencia antigua de Paisajes o Variados abre el generador con portadas y sin errores', async ({ page }) => {
+  test.setTimeout(75_000)
+  const failures = []
+  page.on('pageerror', error => failures.push(error.message))
+  const { traffic } = await enter(page, 59)
+  for (const old of ['landscape', 'mixed']) {
+    await page.evaluate(async value => {
+      const { getSession } = await import('/src/lib/auth.ts')
+      localStorage.setItem('generador-qr:fondos:' + (await getSession()).user.id, value)
+    }, old)
+    await page.reload()
+    await expect(page.getByText('59 portadas disponibles')).toBeVisible()
+    await expect(button(page, 'Todas')).toHaveAttribute('aria-pressed', 'true')
+    await expect(button(page, 'Agregar portada')).toBeVisible()
+  }
   await upload(page)
-  await expect(page.getByRole('alert')).toContainText(/portadas|afterlive/i)
-  await expect(button(page, 'afterlive')).toHaveAttribute('aria-pressed', 'true')
+  const rows = await results(page, 20)
+  expect(rows.every(row => row.categoria === 'afterlive' && row.asset_id.startsWith('afterlive-'))).toBe(true)
+  expect(new Set(rows.map(row => row.asset_id)).size).toBe(20)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect(failures).toEqual([])
+  expect(traffic.external).toEqual([])
+})
+
+test('desde Usar mis fotos, la galería vuelve al generador automático con las portadas', async ({ page }) => {
+  await enter(page, 59)
+  const gallery = page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'afterlive', exact: true })
+  await gallery.click()
+  await expect(page.getByRole('link', { name: 'Volver al generador' })).toBeVisible()
+  await page.getByRole('link', { name: 'Volver al generador' }).click()
+  await button(page, 'Usar mis fotos').click()
+  await expect(button(page, 'Seleccionar fondos')).toBeVisible()
+  await gallery.click()
+  await page.getByRole('link', { name: 'Usar en el generador' }).click()
+  await expect(button(page, 'Subir QR y generar 20 imágenes')).toBeVisible()
+  await expect(button(page, 'Seleccionar fondos')).toHaveCount(0)
+  await expect(page.getByText('59 portadas disponibles')).toBeVisible()
+})
+
+test('sin portadas avisa con una acción disponible, no genera nada y el panel no muestra fotos de ejemplo', async ({ page }) => {
+  const { traffic } = await enter(page)
+  const cards = page.locator('.camouflage-preview')
+  await expect(cards).toHaveCount(4)
+  for (const fill of await cards.evaluateAll(items => items.map(item => getComputedStyle(item).backgroundImage))) {
+    expect(fill).toContain('linear-gradient')
+    expect(fill).not.toContain('url(')
+  }
+  await upload(page)
+  const notice = page.getByRole('alert')
+  await expect(notice).toContainText('Abre «Elegir portadas» y pulsa «Actualizar»')
+  await expect(notice).not.toContainText(retired)
   await expect(page.locator('.variant-tile')).toHaveCount(0)
   expect(traffic.catalog).toBeGreaterThan(0)
   expect(traffic.downloads).toEqual([])
+  await page.getByRole('link', { name: 'Elegir portadas' }).click()
+  await expect(button(page, 'Actualizar')).toBeEnabled()
+  await expect(button(page, 'Papelera')).toBeVisible()
+  await page.getByRole('link', { name: 'Volver al generador' }).click()
+  // La vista previa vacía solo enseña iconos y el QR que se acaba de subir.
+  await button(page, 'Prueba individual').click()
+  await expect(page.getByText('Tu imagen aparecerá aquí')).toBeVisible()
+  const sources = await page.locator('main:visible img').evaluateAll(items => items.map(item => item.src))
+  expect(sources.filter(src => !src.endsWith('/marca.svg') && !src.startsWith('blob:'))).toEqual([])
   expect(traffic.external).toEqual([])
 })

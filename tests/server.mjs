@@ -219,7 +219,8 @@ async function testApi(req, res, next) {
       const { queueDatabase } = await import('./queue-fixture.mjs')
       library.queue = await queueDatabase(user.id, randomUUID())
       await library.queue.login(user.id)
-      const categories = ['paisajes','texturas','urbano','cielos','plantas','comida']
+      // Categorías de las imágenes antiguas, hechas con los fondos que traía la app.
+      const categories = ['paisajes','texturas','urbano','cielos','plantas','comida','procedural']
       const batch = randomUUID()
       let index = 0
       for (const row of library.rows.values()) {

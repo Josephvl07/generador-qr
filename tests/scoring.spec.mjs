@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { syntheticCovers } from './covers-fixture.mjs'
 
 test('Express puntúa la región del QR y excluye fondos oscuros densos en Medio', async ({ page }) => {
   await page.goto('/')
@@ -62,26 +63,30 @@ test('Express respeta el descanso, el uso reciente, el uso en el lote y el tama�
   })
 })
 
-test('Express genera fondos deterministas y legibles con el QR al 55 % en el motor real', async ({ page }) => {
+test('Express repite el resultado con la misma semilla y se lee con el QR al 55 % sobre portadas y fotos reales', async ({ page }) => {
   await page.goto('/')
-  const samples = await page.evaluate(async () => {
-    const { procedural } = await import('/src/lib/express.ts')
+  const covers = (await syntheticCovers(page)).filter((_, i) => i % 15 === 0).map(jpeg => 'data:image/jpeg;base64,' + jpeg)
+  const photos = ['costa-turquesa', 'nubes-de-coral'].map(name => '/tests/fixtures/fotos/' + name + '.webp')
+  const samples = await page.evaluate(async sources => {
     const { renderer, qrMasks, analyze } = await import('/src/lib/renderer.ts')
     const { placement, parameters } = await import('/src/lib/variants.ts')
-    const qr = await createImageBitmap(await (await fetch('/tests/fixtures/qr.png')).blob())
+    const load = async source => createImageBitmap(await (await fetch(source)).blob())
+    const qr = await load('/tests/fixtures/qr.png')
     const masks = qrMasks(qr)
     qr.close()
     const engine = renderer(1080, 'Medio', masks)
     let seed = 0
     while (placement(parameters(seed, 'Medio'), 'Medio', 1080, 0).side !== 594) seed++
-    return [1, 11, 37, 78, 1].map(backgroundSeed => {
-      const background = procedural(backgroundSeed)
+    const samples = []
+    for (const source of sources) {
+      const background = await load(source)
       const sample = engine.render(background, analyze(background), seed)
-      return { size: [background.width, background.height], side: sample.qrSize, hash: String(sample.hash),
-        scan: sample.scan250 && sample.scan200 }
-    })
-  })
-  for (const item of samples) expect(item).toMatchObject({ size: [1080, 1080], side: 594, scan: true })
+      samples.push({ side: sample.qrSize, hash: String(sample.hash), scan: sample.scan250 && sample.scan200 })
+      background.close()
+    }
+    return samples
+  }, [...covers, ...photos, covers[0]])
+  for (const item of samples) expect(item).toMatchObject({ side: 594, scan: true })
   expect(samples[0].hash).toBe(samples.at(-1).hash)
-  expect(new Set(samples.map(item => item.hash)).size).toBe(4)
+  expect(new Set(samples.map(item => item.hash)).size).toBe(6)
 })

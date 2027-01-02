@@ -162,8 +162,8 @@ export async function afterlivePhotos(owner:string, usage:Stats[], count:number,
   const rows = eligible(index).filter(row=>!onlyFavorites || row.favorite)
   if (onlyFavorites && !rows.length) throw new CoverError('Elige al menos una favorita o vuelve a tus portadas elegidas.')
   if (!rows.length) throw new CoverError(navigator.onLine
-    ? 'No hay portadas disponibles. Revisa la papelera de afterlive o elige Paisajes.'
-    : 'Conéctate una vez para cargar las portadas de afterlive o elige Paisajes.')
+    ? 'No hay portadas disponibles. Abre «Elegir portadas» y pulsa «Actualizar» o restaura alguna desde la papelera.'
+    : 'Conéctate una vez para cargar las portadas de afterlive. Mientras tanto, puedes generar con «Usar mis fotos» en Original.')
   const stats = new Map(usage.map(item=>[item.asset_id,item]))
   const local = navigator.onLine ? null : new Set(await cachedAssetKeys(owner,'afterlive-'))
   const queue = rows.filter(row=>!local || local.has(fileKey(row.id)))
@@ -182,6 +182,6 @@ export async function afterlivePhotos(owner:string, usage:Stats[], count:number,
       if (file) photos.push({file, asset_id:fileKey(row.id), categoria:'afterlive', name:'Portada #' + row.position})
     }
   }
-  if (!photos.length) throw new CoverError('No se pudieron abrir las portadas de afterlive. Revisa la conexión o elige Paisajes.')
+  if (!photos.length) throw new CoverError('No se pudieron abrir las portadas de afterlive. Revisa la conexión y vuelve a intentarlo.')
   return photos
 }

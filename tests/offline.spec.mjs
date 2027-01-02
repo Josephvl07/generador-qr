@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { build, preview } from 'vite'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { serveCovers } from './covers-fixture.mjs'
 
 const outDir = '.tmp/offline-test'
 const origin = 'http://127.0.0.1:5194'
@@ -56,6 +57,14 @@ test.beforeEach(async ({ page }) => {
     await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/old.js'))
 })
 
+test('la compilación solo incluye la foto de la pantalla de acceso', async () => {
+  const photos = (await readdir(outDir+'/assets')).filter(name => /\.(avif|gif|jpe?g|png|webp)$/i.test(name))
+  expect(photos).toEqual([expect.stringMatching(/^atardecer-.+\.webp$/)])
+  // El modo sin red tampoco debe guardar otras imágenes en el dispositivo.
+  const worker = await readFile(outDir+'/offline.js','utf8')
+  expect(worker.match(/[^/"]+\.(?:avif|gif|jpe?g|png|webp)/gi)).toEqual(photos)
+})
+
 test('en escritorio /generador/ supera la caché de 15 imágenes y vuelve a abrir con la sesión sin red', async ({ page, context }) => {
   await page.setViewportSize({width:1920,height:945})
   // GitHub Pages requiere el archivo físico, aunque Vite pueda aplicar una redirección de SPA.
@@ -91,6 +100,7 @@ test('en escritorio /generador/ supera la caché de 15 imágenes y vuelve a abri
 
 test('la compilación reabre el generador sin red solo con la sesión ya autorizada', async ({ page, context }) => {
     test.setTimeout(60_000)
+    await serveCovers(page)
     await page.goto(origin+'/#portadas')
     await expect(page.locator('body')).toContainText('Versión anterior')
     await page.goto(origin+'/portadas/')
@@ -104,19 +114,22 @@ test('la compilación reabre el generador sin red solo con la sesión ya autoriz
     await expect(page.getByText('Cerrar sesión')).toBeVisible()
     await expect(page.getByRole('heading',{name:'Portadas de afterlive'})).toBeVisible()
     await expect(page.getByRole('link',{name:'afterlive',exact:true})).toHaveAttribute('aria-current','page')
+    // Las 24 portadas que enseña la galería quedan guardadas para generar sin conexión.
+    await expect(page.locator('.cover-card img')).toHaveCount(24)
     await page.getByRole('link',{name:'Generador',exact:true}).click()
     await context.setOffline(true)
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Genera 20 imágenes con tu QR' })).toBeVisible()
     await page.goto(origin+'/portadas/')
     await expect(page.getByRole('heading',{name:'Portadas de afterlive'})).toBeVisible()
+    await expect(page.locator('.cover-card img')).toHaveCount(24)
     await page.goto(origin+'/disenador/')
     await expect(page.getByRole('heading',{name:'Diseñador QR'})).toBeVisible()
     await page.getByRole('textbox',{name:'Enlace',exact:true}).fill('https://example.com/prueba')
     await expect(page.getByText('Lectura verificada',{exact:true})).toBeVisible()
     await page.getByRole('link',{name:'Generador',exact:true}).click()
     await expect(page.getByRole('button', { name: 'Seleccionar fondos' })).toHaveCount(0)
-    await page.getByRole('button', { name: 'Variados', exact: true }).click()
+    await expect(page.getByText('59 portadas disponibles')).toBeVisible()
     await page.getByLabel('Archivo QR', { exact: true }).setInputFiles('tests/fixtures/qr.png')
     await expect(page.locator('.variant-tile')).toHaveCount(20, { timeout: 40_000 })
     const saved = await page.evaluate(async owner => {
@@ -128,9 +141,9 @@ test('la compilación reabre el generador sin red solo con la sesión ya autoriz
       const rows = await new Promise(resolve => { history.onsuccess = () => resolve(history.result) })
       db.close()
       return { size: rows.length, batches: new Set(rows.map(r => r.batch_id)).size,
-        usedPack: rows.some(r => r.asset_id.startsWith('pack-')) }
+        covers: new Set(rows.map(r => r.asset_id).filter(id => id.startsWith('afterlive-'))).size }
     }, user.id)
-    expect(saved).toEqual({ size: 20, batches: 1, usedPack: true })
+    expect(saved).toEqual({ size: 20, batches: 1, covers: 20 })
     await page.getByRole('button', { name: 'Usar mis fotos' }).click()
     await page.getByLabel('Archivos de fondo').setInputFiles(['src/assets/atardecer.webp', 'tests/fixtures/costa.webp'])
     await expect(page.getByRole('button', { name: 'Generar lote · 30 PNG' })).toBeEnabled()

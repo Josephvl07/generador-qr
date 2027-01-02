@@ -2,8 +2,7 @@ import type { Asset, BatchJob, HistoryRow, LocalVariant, WorkerEvent } from '../
 import { localHistory, openLibrary, saveVariant } from './batch-store'
 import { analyze, context, qrMasks, renderer } from './renderer'
 import { LEVELS, mulberry32, selectVariant } from './variants'
-import { pack } from './catalog'
-import { chooseCandidate, procedural, scoreBackground, type Usage } from './express'
+import { chooseCandidate, scoreBackground, type Usage } from './express'
 import { fileId, mergeHistory, summary, usageFrom } from './history'
 import { cleanJpeg, cleanPng } from './clean'
 import { prepareDesigns } from './style-rotation'
@@ -13,10 +12,9 @@ async function withBitmap<T>(file: File, use: (image: ImageBitmap) => T) {
   try { return use(bitmap) } finally { bitmap.close() }
 }
 
-type Photo = Asset & { blob:Blob; preview:ImageBitmap }
+type Photo = Asset & { file:File; preview:ImageBitmap }
 type Source = Pick<HistoryRow, 'asset_id' | 'categoria'>
 const afterlive = (a: Source) => a.categoria === 'afterlive' && !!a.asset_id?.startsWith('afterlive-')
-const landscape = (a: Source) => (a.categoria === 'paisajes' || a.categoria === 'cielos') && !!a.asset_id?.startsWith('pack-')
 
 function least(photos: Photo[], metric: (photo: Photo) => number) {
   const min = Math.min(...photos.map(metric))
@@ -30,32 +28,20 @@ function rotation(photos: Photo[], counts: Map<string, number>, previous: Map<st
   const streak = (p: Photo) => previous.get(p.asset_id)?.consecutive ?? 0
   const available = pool.filter(p => streak(p) < limit)
   const rested = available.length ? available : least(pool, streak)
-  // En afterlive la aptitud desempata entre las portadas menos usadas.
+  // La aptitud desempata entre las portadas menos usadas.
   // Así una portada oscura no queda excluida indefinidamente por su puntuación.
-  return afterlive(rested[0]) ? least(rested, p => previous.get(p.asset_id)?.veces_usado ?? 0) : rested
+  return least(rested, p => previous.get(p.asset_id)?.veces_usado ?? 0)
 }
 
 async function loadPhotos(job: BatchJob) {
-  const collection = job.express?.collection
-  const saved = job.assets?.photos ?? []
-  const entries: (Asset & { file?: File; url?: string })[] = collection === 'afterlive'
-    ? saved.filter(afterlive)
-    : collection === 'landscape' ? pack.filter(landscape) : [...pack, ...saved.filter(a => !afterlive(a))]
+  const entries = (job.assets?.photos ?? []).filter(afterlive)
   const photos: Photo[] = []
-  // Conservar solo miniaturas decodificadas para puntuar el catálogo completo en móvil.
-  const parallel = collection === 'afterlive' ? 2 : 4
-  const resizeWidth = collection === 'afterlive' ? 192 : 224
+  // Conservar solo miniaturas decodificadas para puntuar todas las portadas en móvil.
+  const parallel = 2
   for (let start=0; start<entries.length; start+=parallel) {
     const loaded = await Promise.allSettled(entries.slice(start,start+parallel).map(async photo => {
-      let blob: Blob
-      if (photo.file) blob = photo.file
-      else {
-        const response = await fetch(photo.url!)
-        if (!response.ok) throw new Error('Fondo no disponible.')
-        blob = await response.blob()
-      }
-      const preview = await createImageBitmap(blob, {resizeWidth, resizeQuality:'medium'})
-      return { ...photo, blob, preview }
+      const preview = await createImageBitmap(photo.file, {resizeWidth:192, resizeQuality:'medium'})
+      return { ...photo, preview }
     }))
     for (const entry of loaded) if (entry.status === 'fulfilled') photos.push(entry.value)
   }
@@ -65,8 +51,6 @@ async function loadPhotos(job: BatchJob) {
 export async function generate(job: BatchJob, emit: (event: WorkerEvent) => void) {
   const start = performance.now()
   const { backgrounds, level, height, count, batchId, express } = job
-  const collection = express?.collection ?? 'mixed'
-  const fixed = collection === 'afterlive' || collection === 'landscape'
   if (!(level in LEVELS) || ![1080, 1920].includes(height) || !Number.isInteger(count) ||
       count < 1 || count > 20 || (!express && !backgrounds.length) || backgrounds.length > 5) {
     throw new Error('Revisa el nivel, el formato y la cantidad del lote.')
@@ -80,10 +64,9 @@ export async function generate(job: BatchJob, emit: (event: WorkerEvent) => void
   const preview = context(320, Math.round(320 * height / 1080))
   preview.imageSmoothingQuality = 'high'
   const previous = mergeHistory(job.assets?.history ?? [],await localHistory(job.ownerId))
-  // Solo las rachas dependen de la colección. Las reservas de nombres y
-  // combinaciones siguen considerando todas las tandas del titular.
-  const usage = usageFrom(previous.filter(collection === 'afterlive' ? afterlive
-    : collection === 'landscape' ? landscape : a => !afterlive(a)))
+  // Las rachas solo cuentan las tandas hechas con portadas. Las reservas de nombres
+  // y combinaciones siguen considerando todas las tandas del titular.
+  const usage = usageFrom(previous.filter(afterlive))
   const filenames = new Set(previous.map(row=>row.filename))
   const combinations = new Set(previous.map(row=>row.asset_id + ':' + row.params_key))
   const hashes: bigint[] = []
@@ -91,10 +74,10 @@ export async function generate(job: BatchJob, emit: (event: WorkerEvent) => void
   const counts = new Map<string,number>()
   const random = mulberry32(job.seed)
   const drawSeed = () => Math.floor(random()*4294967296)
-  function nextSeed(assetId?:string) {
+  function nextSeed(assetId:string) {
     for (;;) {
       const seed = drawSeed()
-      if (used.has(seed) || (assetId && combinations.has(assetId+':'+summary(seed,level)))) continue
+      if (used.has(seed) || combinations.has(assetId+':'+summary(seed,level))) continue
       used.add(seed)
       return seed
     }
@@ -124,7 +107,7 @@ export async function generate(job: BatchJob, emit: (event: WorkerEvent) => void
 
   const db = await openLibrary(job.ownerId)
   const photos: Photo[] = []
-  async function variant(asset:Asset, image:ImageBitmap | OffscreenCanvas, seed:number, previewPhoto?:ImageBitmap) {
+  async function variant(asset:Asset, image:ImageBitmap, seed:number, previewPhoto?:ImageBitmap) {
     const style = analyze(image)
     function retrySeed() {
       // Al cambiar la semilla también cambian el recorte y la posición del QR.
@@ -134,7 +117,7 @@ export async function generate(job: BatchJob, emit: (event: WorkerEvent) => void
       }
       // Una colección de fotos oscuras también necesita cambiar de semilla
       // en los reintentos de diversidad. El renderer protege las zonas oscuras.
-      return fixed ? nextSeed(asset.asset_id) : seed
+      return nextSeed(asset.asset_id)
     }
     const selected = nextDesign?.()
     const choice = selectVariant(hashes, attempt =>
@@ -168,54 +151,23 @@ export async function generate(job: BatchJob, emit: (event: WorkerEvent) => void
   try {
     if (express) {
       photos.push(...await loadPhotos(job))
-      const manualCovers = collection === 'afterlive' && express.coverIds
+      const manualCovers = express.coverIds
       if (manualCovers && photos.length !== manualCovers.length)
         throw new Error('No se pudieron abrir todas las portadas del lote. Revisa tu selección.')
       const priorUsage = new Map(usage.map(row => [row.asset_id, row]))
       while (hashes.length < count) {
-        if (fixed) {
-          if (!photos.length) throw new Error(collection === 'afterlive'
-            ? 'No hay portadas de afterlive disponibles. Revisa la conexión y vuelve a intentarlo.'
-            : 'No se pudo cargar ningún paisaje. Revisa la conexión y vuelve a intentarlo.')
-          const pool = rotation(photos, counts, priorUsage, express.maxConsecutive)
-          const { photo, seed } = pickPhoto(pool,express.poolSize)
-          let image: ImageBitmap
-          try { image = await createImageBitmap(photo.blob) }
-          catch {
-            if (manualCovers) throw new Error('No se pudo abrir ' + photo.name + '. Elige otra portada.')
-            photo.preview.close()
-            photos.splice(photos.indexOf(photo),1)
-            continue
-          }
-          try { await variant(photo,image,seed,photo.preview) } finally { image.close() }
+        if (!photos.length) throw new Error('No hay portadas de afterlive disponibles. Revisa la conexión y vuelve a intentarlo.')
+        const pool = rotation(photos, counts, priorUsage, express.maxConsecutive)
+        const { photo, seed } = pickPhoto(pool,express.poolSize)
+        let image: ImageBitmap
+        try { image = await createImageBitmap(photo.file) }
+        catch {
+          if (manualCovers) throw new Error('No se pudo abrir ' + photo.name + '. Elige otra portada.')
+          photo.preview.close()
+          photos.splice(photos.indexOf(photo),1)
           continue
         }
-        const seed = nextSeed()
-        const signature = summary(seed,level)
-        const candidates = photos.map(({asset_id,categoria,name,preview}) => ({
-          asset_id,categoria,name,
-          score: combinations.has(asset_id+':'+signature) ? 0 : scoreBackground(preview,level,height,seed,reference),
-        }))
-        // Una acuarela nueva compite con las fotos en cada sorteo, también sin conexión.
-        let source: OffscreenCanvas
-        let proc: {asset_id:string; name:string; categoria:string; score:number}
-        do {
-          const pigment = drawSeed()
-          source = procedural(pigment)
-          proc = {asset_id:'proc-'+pigment, name:'Acuarela '+pigment.toString(36).toUpperCase(),
-            categoria:'procedural', score:scoreBackground(source,level,height,seed,reference)}
-        } while (proc.score <= 0 || combinations.has(proc.asset_id+':'+signature) ||
-          counts.has(proc.asset_id) || usage.some(row=>row.asset_id===proc.asset_id))
-        candidates.push(proc)
-        const picked = chooseCandidate(candidates,usage,counts,express,random,Date.now()) ?? proc
-        const photo = photos.find(p => p.asset_id===picked.asset_id)
-        if (photo) {
-          source.width = 0
-          const image = await createImageBitmap(photo.blob)
-          try { await variant(picked,image,seed,photo.preview) } finally { image.close() }
-        } else {
-          try { await variant(proc,source,seed) } finally { source.width = 0 }
-        }
+        try { await variant(photo,image,seed,photo.preview) } finally { image.close() }
       }
     } else {
       for (const [index,file] of backgrounds.entries()) {

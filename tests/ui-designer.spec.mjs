@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import jsQR from 'jsqr'
 import qrcode from 'qrcode-generator'
+import { serveCovers } from './covers-fixture.mjs'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const rotation = page => page.getByRole('switch', { name: 'Rotar estilos' })
@@ -12,9 +13,8 @@ test.beforeEach(async ({ page }) => {
   test.setTimeout(145_000)
   await page.context().route(url => /^https?:$/.test(url.protocol) && url.hostname !== '127.0.0.1',
     route => route.abort())
-  await page.route('**/rest/v1/qr_covers*', route => route.fulfill({ json: [] }))
   await page.route('**/rest/v1/qr_styles*', route => route.fulfill({ json: [] }))
-  await page.route('**/functions/v1/qr-covers*', route => route.fulfill({ json: { added: 0, covers: [] } }))
+  await serveCovers(page)
   await page.goto('/')
   await page.getByLabel('Correo electrónico').fill('demo@qr.test')
   await page.getByLabel('Contraseña', { exact: true }).fill('solo-local')
@@ -36,7 +36,6 @@ async function uploaded(page) {
 }
 
 async function batch(page) {
-  await page.getByLabel('Fondos del diseñador').selectOption('landscape')
   await generate(page).click()
   await expect.poll(async () => (await uploaded(page)).length, {
     timeout: 110_000, intervals: [500, 1000, 2000],
@@ -54,7 +53,7 @@ async function batch(page) {
   expect(new Set(local.map(item => item.batch_id)).size).toBe(1)
   expect(new Set(local.map(item => item.id)).size).toBe(20)
   for (const item of local) {
-    expect(['paisajes', 'cielos']).toContain(item.categoria)
+    expect(item.categoria).toBe('afterlive')
     const remote = cloud.find(row => row.id === item.id)
     expect(remote?.batch_id).toBe(item.batch_id)
     for (const key of ['qr_link', 'qr_style', 'qr_colors', 'qr_readability']) {

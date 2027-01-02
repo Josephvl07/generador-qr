@@ -24,7 +24,6 @@
   }
   .studio .automatic { margin-top: 1.6rem; }
   .studio .auto-heading { margin-bottom: .95rem; }
-  .studio .auto-heading:has(+.auto-workspace) { margin-bottom: 1.6rem; }
   .cover-modes { flex-wrap: wrap; gap: .5rem; margin-bottom: 1.65rem; }
   .cover-modes button {
     border-radius: .7rem; gap: .38rem; padding: .57rem .85rem;
@@ -39,7 +38,7 @@
   .design-output > p { font-size: .9rem; margin-top: .5rem; }
   .design-output a { color: var(--accent-text,#b42d0d); font-weight: 660; }
   .design-output .cover-modes { margin: 0; }
-  .design-selectors { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; margin-block: 1rem; }
+  .design-selectors { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap: 1rem; margin-block: 1rem; }
   .design-selectors label { font-size: .87rem; font-weight: 610; }
   .design-selectors select {
     display: block; width: 100%; padding: .7rem; margin-top: .38rem; border-radius: .7rem;
@@ -66,7 +65,6 @@
     .cover-modes button { justify-content:center; padding: .62rem .42rem; flex: 1 0 auto; font-size: clamp(.75rem,3.2vw,.86rem); }
     .cover-modes:has(button:nth-child(3)) button { flex: 1; line-height: 1.22; min-height: 3.25rem; }
     .cover-modes:has(button:nth-child(3)) svg { display:none; }
-    .design-selectors { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: .8rem; }
-    .design-selectors label:last-child { grid-column: 1 / -1; }
+    .design-selectors { gap: .8rem; }
   }
 }

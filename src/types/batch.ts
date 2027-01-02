@@ -9,7 +9,6 @@ export type StyleStat = {
 }
 export type StyleColors = Pick<DesignOptions,'foreground'|'background'|'accent'>
 
-export type Collection = 'afterlive' | 'landscape' | 'mixed'
 export type Asset = { asset_id: string; categoria: string; name: string }
 export type HistoryRow = {
   id: string; filename: string; created_at: string
@@ -54,7 +53,7 @@ export type BatchJob = BatchSettings & {
   reference?: File
   seed: number
   express?: {
-    maxConsecutive: number; poolSize: number; collection?: Collection
+    maxConsecutive: number; poolSize: number
     coverId?: string; coverIds?: string[]; onlyFavorites?: boolean
   }
   assets?: AssetContext

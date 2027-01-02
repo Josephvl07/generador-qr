@@ -35,7 +35,7 @@ Al entrar en tu cuenta con conexión, el navegador intenta recuperar los código
 
 Abre el [Diseñador QR](https://qr.pecesito67.com/disenador/) y pega un enlace HTTP o HTTPS o importa el PNG de un QR. La lectura ocurre en el navegador sin visitar el enlace. Con **Desde imagen** y **Rotar estilos** desactivado se usa el archivo original, incluso si contiene texto en lugar de una URL.
 
-Elige Clásico, Redondeado, Puntos, Diamante, Gradiente o Combo. **Colores, esquinas y centro** permite cambiar la paleta y los ojos del QR y añadir un emoji o un logo. **Descargar QR** exporta el estilo de la vista previa como PNG independiente. Para el lote, revisa los fondos y pulsa **Generar 20 imágenes**.
+Elige Clásico, Redondeado, Puntos, Diamante, Gradiente o Combo. **Colores, esquinas y centro** permite cambiar la paleta y los ojos del QR y añadir un emoji o un logo. **Descargar QR** exporta el estilo de la vista previa como PNG independiente. Para el lote, revisa las portadas y pulsa **Generar 20 imágenes**.
 
 - Los QR redibujados se codifican con nivel H y contraste mínimo de 4,5 a 1. Se comprueba que la URL coincida a 512, 250 y 200 px. El emblema ocupa como máximo el 18 % del lado del código. Una lectura en pantalla puede variar según el teléfono.
 - **Rotar estilos** empieza activado. Los estilos de igual peso se reparten por turnos, priorizando los menos recientes por enlace. Un diseño que falla a 250 o 200 px recibe la mitad de peso. Los que fallan a 512 px se apartan del lote. En **Ajustes → Estilos favoritos** una estrella duplica el peso y la casilla permite excluir un estilo. Con **Desde enlace**, desactiva la rotación para fijar el estilo de la vista previa.
@@ -43,7 +43,7 @@ Elige Clásico, Redondeado, Puntos, Diamante, Gradiente o Combo. **Colores, esqu
 
 ### Selección de fondos
 
-Abre **afterlive** desde el menú principal o entra directamente en [la galería privada](https://qr.pecesito67.com/portadas/). También puedes pulsar **Elegir portadas** en el generador. Recorre las fotos de 24 en 24 o ve directamente al número de una portada. El navegador recuerda la colección que prefieras. **Paisajes** combina solo paisajes y cielos.
+Las tandas automáticas de Original y Diseñador usan solo las portadas de afterlive. Abre **afterlive** desde el menú principal o entra directamente en [la galería privada](https://qr.pecesito67.com/portadas/). También puedes pulsar **Elegir portadas** en el generador. Recorre las fotos de 24 en 24 o ve directamente al número de una portada.
 
 - Para elegir solo las portadas de una tanda, pulsa **Agregar portada**, escribe una cantidad de 1 a 20 y combina **Favoritas**, **Elegidas** y **Biblioteca**. Revisa **Lote** y confirma con **Usar portadas**. Las 20 imágenes se reparten entre las elegidas, con una diferencia máxima de una imagen. Esta selección es temporal y compartida por Original y Diseñador.
 - Marca portadas, incluso en páginas distintas, y pulsa **Añadir a mi selección**. Mientras haya elegidas solo se usarán esas. Cuando quites la última de la selección se volverán a usar todas las disponibles.
@@ -51,13 +51,13 @@ Abre **afterlive** desde el menú principal o entra directamente en [la galería
 - **Portada individual** abre la galería. **Usar portada** fija esa foto para las 20 composiciones sin modificar tus listas. Para volver a rotar las fotos, pulsa **Elegidas** o **Todas** en el generador.
 - **Enviar a papelera** las aparta del generador. Desde **Papelera** puedes restaurarlas o confirmar **Eliminar definitivamente**. Se conserva el identificador de baja para impedir que se reincorporen. Tus PNG ya generados y los originales de AfterliveHub se conservan.
 - La lista se guarda por cuenta. El generador da prioridad a las portadas menos usadas. Con menos de 20 disponibles crea varias composiciones de cada una hasta completar la tanda. Para conservar más del encuadre de las portadas altas, prueba **Más opciones → Vertical**.
-- Las fotos se descargan a petición y se guardan en el navegador para reutilizarlas. La sincronización consulta las novedades del catálogo público al abrir la colección cuando han pasado seis horas, al recuperar conexión o al pulsar **Actualizar**. Se limita a seis páginas por recorrido y recuerda dónde continuar. Solo usa lecturas públicas del catálogo y de portadas.
+- Las fotos se descargan a petición y se guardan en el navegador para reutilizarlas. La sincronización consulta las novedades del catálogo público al abrir el generador o la galería cuando han pasado seis horas, al recuperar conexión o al pulsar **Actualizar**. Se limita a seis páginas por recorrido y recuerda dónde continuar. Solo usa lecturas públicas del catálogo y de portadas.
 
-En **Variados**, el motor compara [36 fotografías CC0 en seis categorías](docs/fondos.md), tus fotos guardadas y una nueva acuarela o degradado con grano generado en Canvas. Evalúa la luz en el área del QR, la proporción de superficie lisa y el detalle fino, incluido el margen. Favorece luminancias de 120 a 200 y reduce la prioridad de los fondos usados recientemente. Para limitar memoria y tráfico en móvil, incluye hasta 36 fondos privados por lote, empezando por los menos recientes.
+Entre las portadas menos usadas, el motor evalúa la luz en el área del QR, la proporción de superficie lisa y el detalle fino, incluido el margen. Favorece luminancias de 120 a 200 y reduce la prioridad de las portadas usadas recientemente. Una portada oscura también llega a su turno: si ninguna ofrece una zona adecuada, decide el uso reciente y el motor adapta el contraste al componer.
 
 - En **Ajustes**, **Tandas consecutivas** indica cuántos lotes seguidos pueden usar una foto antes de que descanse un lote. Por defecto es 1. **Fondos candidatos** indica entre cuántos de los mejor puntuados se realiza el sorteo ponderado. Por defecto son 5. Las preferencias se guardan por cuenta en este navegador.
-- Para incorporar una foto, abre **Usar mis fotos**, selecciona el fondo importado, elige una categoría y pulsa **Añadir a biblioteca**. Se guarda una copia JPEG de hasta 1920 px de lado largo en el bucket privado `backgrounds`. Con **Mis fondos → Usar fondo** podrás recuperarla en otro dispositivo. También participa en la selección automática.
-- En **Biblioteca → Estadísticas de fondos** se muestran los tres fondos y las tres categorías con más usos confirmados. Cada PNG suma un uso. Borrar el PNG conserva la estadística y su reserva para evitar repeticiones.
+- Para incorporar una foto, abre **Usar mis fotos**, selecciona el fondo importado, elige una categoría y pulsa **Añadir a biblioteca**. Se guarda una copia JPEG de hasta 1920 px de lado largo en el bucket privado `backgrounds`. Con **Mis fondos → Usar fondo** podrás recuperarla en otro dispositivo. Tus fotos se usan en los lotes manuales y en la prueba individual, no en las tandas automáticas.
+- En **Biblioteca → Estadísticas de fondos** se muestran los tres fondos y las tres categorías con más usos confirmados. Cada PNG suma un uso. Borrar el PNG conserva la estadística y su reserva para evitar repeticiones. Las imágenes hechas con los fondos que antes traía la aplicación siguen en la Biblioteca con su categoría, sus estadísticas y su sitio en la cola.
 
 ### Cómo se evitan las repeticiones
 
@@ -65,7 +65,7 @@ Cada lote tiene un identificador. Cada variante registra el fondo, su categoría
 
 Antes de subir un PNG se reserva su nombre completo (cinco caracteres aleatorios, timestamp y semilla) y la combinación fondo + parámetros en `asset_history`. Dos restricciones únicas impiden aceptar duplicados. Una colisión de nombre genera otro prefijo. Los lotes anteriores a la migración conservan sus nombres, pero carecen de los parámetros necesarios para reconstruir su historial de fondos.
 
-Sin red, el generador automático puede usar el catálogo incluido, las fotos descargadas previamente y el historial disponible en el dispositivo. Si dos dispositivos desconectados generan la misma combinación, al sincronizar solo se acepta la primera. La otra queda local y pendiente. Los fondos personales nuevos requieren conexión para guardarse.
+Sin red, el generador automático usa las portadas descargadas previamente y el historial disponible en el dispositivo. Si dos dispositivos desconectados generan la misma combinación, al sincronizar solo se acepta la primera. La otra queda local y pendiente. Los fondos personales nuevos requieren conexión para guardarse.
 
 ## Cola de publicación
 
@@ -126,6 +126,8 @@ En Agresivo y Extreme, el color de la fotografía queda visible entre módulos. 
 ### Trabajar sin conexión
 
 Inicia sesión con conexión una vez. Cuando cargue el generador, el procesamiento, la verificación y las descargas usan recursos locales. La compilación de producción en HTTPS o localhost también guarda los archivos estáticos para reabrir la página sin red mientras siga vigente la sesión previamente verificada. Se valida de nuevo al recuperar la conexión. Para iniciar una sesión nueva o renovar una caducada se necesita conexión. La versión de desarrollo requiere que el servidor local esté activo para abrir o recargar la página.
+
+La aplicación no incluye fotos de fondo. Para generar tandas automáticas sin red, abre antes la galería de afterlive o genera una tanda con conexión. Las portadas que se hayan mostrado o usado quedan guardadas en el dispositivo.
 
 ### Muestras y pruebas
 
@@ -244,7 +246,7 @@ La navegación usa fragmentos (*hash routing*) como `/#generador` y `/#bibliotec
 
 - Las pruebas de cola ejecutan las políticas y la función SQL real en PGlite. Playwright comprueba la preparación, descarga, recuperación tras recargar y consumo de diez archivos, la reposición con el generador automático y la cancelación en móvil. [Las pruebas binarias](tests/clean.spec.mjs) inspeccionan los bloques y sus CRC, comparan los bytes comprimidos y verifican las miniaturas JPEG.
 
-- Las pruebas del generador automático procesan tres tandas de 20 PNG con un único QR, fuerzan una colisión de nombre y simulan la pérdida de una confirmación. También comprueban el descanso de fondos, el catálogo sin red, la puntuación de regiones oscuras y la lectura a 250 y 200 px sobre fondos procedurales con el QR al 55 %.
+- Las pruebas del generador automático procesan tres tandas de 20 PNG con un único QR, fuerzan una colisión de nombre y simulan la pérdida de una confirmación. También comprueban el descanso de las portadas, la generación sin red con las que ya están guardadas, la puntuación de regiones oscuras y la lectura a 250 y 200 px sobre portadas y fotos reales con el QR al 55 %. Otra prueba confirma que la compilación solo incluye la foto de la pantalla de acceso.
 - `npm run build` comprueba los tipos y genera la web estática en `dist/`.
 - `npm run preview` sirve esa compilación.
 - `npm test` ejecuta las migraciones en PostgreSQL en memoria con PGlite y prueba la aplicación en Playwright. Usa un servidor aislado en el puerto 5197 con respuestas de Auth, Storage y PostgREST simuladas. En Windows se usa Chrome instalado. En otros sistemas ejecuta `npx playwright install chromium` una vez.
@@ -266,7 +268,9 @@ Use case: photorealistic-natural. A vertical (portrait 2:3) full-bleed professio
 
 </details>
 
-La [ilustración de fondo](src/assets/atardecer.webp) se generó con la herramienta integrada de imágenes y se guardó en WebP. El [QR de muestra](src/assets/muestra.svg) es decorativo y contiene el texto «Generador QR». No abre enlaces ni da acceso a la cuenta.
+Las [diez fotografías de prueba](tests/fixtures/fotos) tienen licencia CC0 y no forman parte de la aplicación. Consulta [su procedencia](docs/fondos.md).
+
+La [ilustración de la pantalla de acceso](src/assets/atardecer.webp) se generó con la herramienta integrada de imágenes y se guardó en WebP. El [QR de muestra](src/assets/muestra.svg) es decorativo y contiene el texto «Generador QR». No abre enlaces ni da acceso a la cuenta.
 
 <details>
 <summary>Prompt de la ilustración</summary>

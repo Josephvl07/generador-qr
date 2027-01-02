@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { serveCovers } from './covers-fixture.mjs'
 
 async function state(page) {
   return page.evaluate(async () => {
@@ -23,13 +24,13 @@ test('un solo QR genera tres tandas de 20 con descanso, estadísticas y colisió
     lostResponse = true
     await route.fulfill({ status: 503, json: { message: 'Respuesta perdida tras confirmar la fila' } })
   })
+  await serveCovers(page)
   await page.goto('/')
   await page.getByLabel('Correo electrónico').fill('demo@qr.test')
   await page.getByLabel('Contraseña', { exact: true }).fill('solo-local')
   await page.getByRole('button', { name: 'Iniciar sesión' }).click()
   await expect(page.getByRole('heading', { name: 'Genera 20 imágenes con tu QR' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Seleccionar fondos' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Variados', exact: true }).click()
   await page.getByLabel('Archivo QR', { exact: true }).setInputFiles('tests/fixtures/qr.png')
   let previous = new Set()
   for (let round = 1; round <= 3; round++) {
@@ -41,7 +42,7 @@ test('un solo QR genera tres tandas de 20 con descanso, estadísticas y colisió
     expect(new Set(current.map(r => r.batch_id)).size).toBe(1)
     expect(current.every(r => r.level === 'Medio' && r.categoria && r.params_key && !previous.has(r.asset_id))).toBe(true)
     previous = new Set(current.map(r => r.asset_id))
-    expect(current.some(r => r.asset_id.startsWith('pack-'))).toBe(true)
+    expect(current.every(r => r.categoria === 'afterlive' && r.asset_id.startsWith('afterlive-'))).toBe(true)
     expect(current.some(r => r.scan_ok)).toBe(true)
     expect(history.length).toBe(rows.length)
     expect(usage.reduce((total, u) => total + u.veces_usado, 0)).toBe(rows.length)

@@ -1,5 +1,4 @@
-import { Check, ChevronDown, Clapperboard, ImagePlus, Images, LayoutGrid, LoaderCircle, Mountain, QrCode, RefreshCw, ScanLine, SlidersHorizontal, Upload, X, Zap } from 'lucide-react'
-import type { Collection } from '../types/batch'
+import { Check, ChevronDown, ImagePlus, Images, LoaderCircle, QrCode, RefreshCw, ScanLine, SlidersHorizontal, Upload, X, Zap } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { BatchState } from '../lib/useBatch'
 import { LEVELS, type Level, type Height } from '../lib/variants'
@@ -22,8 +21,6 @@ type Props = {
   coverOptions:ReactNode
   individual?:number
   favorites:boolean
-  collection: Collection
-  chooseCollection: (value: Collection) => void
   coverCount: number
   selected: boolean
   reading: boolean
@@ -47,7 +44,7 @@ type Props = {
 }
 
 export function AutomaticGenerator({ level, choose, height, resize, qr, loading, busy, addQr, savedQr,
-  collection, chooseCollection, coverCount, selected, reading, preview, coverOptions, individual, favorites,
+  coverCount, selected, reading, preview, coverOptions, individual, favorites,
   removeQr, repeat, manual, single, batch, started, hasReference, children }: Props) {
   const url = useBlobUrl(qr)
   const { running, ready, progress } = batch
@@ -56,21 +53,10 @@ export function AutomaticGenerator({ level, choose, height, resize, qr, loading,
     <section className="automatic" aria-labelledby="auto-title">
       <div className="auto-heading">
         <h1 id="auto-title">Genera {AUTOMATIC_COUNT} imágenes <span>con tu QR</span></h1>
-        <div className="collection-bar">
-          <div className="collection-choices" role="group" aria-label="Fondos automáticos">
-            {([['afterlive','afterlive',Clapperboard], ['landscape','Paisajes',Mountain], ['mixed','Variados',LayoutGrid]] as const)
-              .map(([key,label,Icon])=><button type="button" key={key} disabled={busy}
-                aria-pressed={collection===key} onClick={()=>chooseCollection(key)}>
-                <Icon size={17} aria-hidden="true" />{label}
-              </button>)}
-          </div>
-          <div className="collection-note">
-            {collection==='afterlive' ? <>
-              <span>{reading && !coverCount ? 'Cargando portadas…' : individual ? 'Portada #'+individual
-                : coverCount + (coverCount===1 ? ' portada' : ' portadas') + (favorites ? (coverCount===1?' favorita':' favoritas') : selected ? (coverCount===1 ? ' elegida' : ' elegidas') : ' disponibles')}</span>
-              <a href="#portadas"><Images size={16} aria-hidden="true" />Elegir portadas</a>
-            </> : collection==='landscape' ? 'Solo paisajes, cielos y atardeceres.' : 'Fotos, fondos guardados y degradados.'}
-          </div>
+        <div className="cover-count">
+          <span>{reading && !coverCount ? 'Cargando portadas…' : individual ? 'Portada #'+individual
+            : coverCount + (coverCount===1 ? ' portada' : ' portadas') + (favorites ? (coverCount===1?' favorita':' favoritas') : selected ? (coverCount===1 ? ' elegida' : ' elegidas') : ' disponibles')}</span>
+          <a href="#portadas"><Images size={16} aria-hidden="true" />Elegir portadas</a>
         </div>
       </div>
       {coverOptions}
@@ -82,7 +68,7 @@ export function AutomaticGenerator({ level, choose, height, resize, qr, loading,
               <button type="button" key={value} aria-label={value} aria-pressed={level === value}
                 aria-describedby={'example-' + value} onClick={() => choose(value)}>
                 <span className="camouflage-preview" aria-hidden="true"
-                  style={preview && collection==='afterlive' ? {backgroundImage:'linear-gradient(#10081726,#10081755), url('+preview+')',backgroundPosition:'center 35%'} : undefined}>
+                  style={preview ? {backgroundImage:'linear-gradient(#10081726,#10081755), url('+preview+')',backgroundPosition:'center 35%'} : undefined}>
                   <img src={sample} alt="" />
                   {level === value && <span><Check size={14} strokeWidth={3} /></span>}
                 </span>
