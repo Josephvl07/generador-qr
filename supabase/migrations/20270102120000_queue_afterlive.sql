@@ -1,6 +1,4 @@
--- PENDIENTE DE APROBACIÓN. No ejecutar en producción sin el visto bueno del titular.
--- Una vez aprobada, aplicar después de 20261230155952_publication_queue.sql y antes de
--- publicar la web que genera solo con portadas de afterlive.
+-- Aplicar después de 20261230155952_publication_queue.sql. Repetirla no tiene efectos.
 --
 -- Todas las portadas comparten la categoría «afterlive». Con la regla de las tres últimas
 -- categorías, la cola se quedaba sin siguiente tras consumir una sola, y una sesión exigía

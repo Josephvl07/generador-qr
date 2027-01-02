@@ -4,7 +4,8 @@ import { PGlite } from '@electric-sql/pglite'
 
 const migrate = file => readFile(new URL('../supabase/' + file, import.meta.url), 'utf8')
 
-export async function queueDatabase(owner, other) {
+/** Con `complete` se aplican todas las migraciones, como en la base de datos publicada. */
+export async function queueDatabase(owner, other, complete = false) {
   const db = new PGlite()
   const query = (sql, args = []) => db.query(sql, args)
   const login = async id => {
@@ -35,10 +36,11 @@ export async function queueDatabase(owner, other) {
   await db.exec(await migrate('01-owner.sql'))
   await query('insert into public.qr_owner(user_id) values ($1)', [owner])
   for (const file of ['02-generations.sql', '03-cloud.sql', '04-express.sql']) await db.exec(await migrate(file))
-  const files = await readdir(new URL('../supabase/migrations/', import.meta.url))
-  const queue = files.filter(name => /_(publication_queue|queue_afterlive)\.sql$/.test(name)).sort()
+  const files = (await readdir(new URL('../supabase/migrations/', import.meta.url))).sort()
+  const queue = files.filter(name => /_(publication_queue|queue_afterlive)\.sql$/.test(name))
   assert.equal(queue.length, 2)
-  for (const name of queue) await db.exec(await migrate('migrations/' + name))
+  if (complete) await db.exec('alter table storage.buckets add column allowed_mime_types text[]')
+  for (const name of complete ? files : queue) await db.exec(await migrate('migrations/' + name))
 
   async function rpc(action = 'status', { count = 10, id, label, session, expected, zone = 'UTC' } = {}) {
     const result = await query(`

@@ -185,7 +185,7 @@ async function testApi(req, res, next) {
     await query('delete from public.generations where id <> all($1::uuid[])',
       ['{' + rows.map(r => r.id).join(',') + '}'])
     await query(`insert into public.generations select * from jsonb_populate_recordset(null::public.generations,$1::jsonb)
-      on conflict(id) do nothing`,[JSON.stringify(rows)])
+      on conflict(id) do nothing`,[JSON.stringify(rows.map(row => ({ qr_legacy:false, ...row })))])
     try {
       return send(200, await rpc(args.p_action, { count:args.p_count, id:args.p_variant, session:args.p_session,
         label:args.p_label, expected:args.p_expected, zone:args.p_zone }))
@@ -227,7 +227,7 @@ async function testApi(req, res, next) {
     }
     if (searchParams.get('queue') === '1') {
       const { queueDatabase } = await import('./queue-fixture.mjs')
-      library.queue = await queueDatabase(user.id, randomUUID())
+      library.queue = await queueDatabase(user.id, randomUUID(), true)
       await library.queue.login(user.id)
       // Categorías de las imágenes antiguas, hechas con los fondos que traía la app.
       const categories = ['paisajes','texturas','urbano','cielos','plantas','comida','procedural']

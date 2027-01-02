@@ -216,6 +216,11 @@ test('V2 · teclado, propuestas, estilos, formato vertical y encuadre', async ({
 test('V2 · genera 20 imágenes legibles, la Biblioteca las distingue y «Ajustar en V2» reabre una idéntica', async ({ page }) => {
   test.setTimeout(150_000)
   await login(page)
+  // Desde aquí las filas pasan por el esquema y los permisos reales de PostgreSQL.
+  expect(await page.evaluate(async () => {
+    const session = await (await import('/src/lib/auth.ts')).getSession()
+    return (await fetch('/__test/seed?queue=1&count=0', { method: 'POST', headers: { Authorization: 'Bearer ' + session.access_token } })).status
+  })).toBe(200)
   await upload(page)
   await button(page, 'Al límite').click()
   await settled(page)
@@ -246,6 +251,15 @@ test('V2 · genera 20 imágenes legibles, la Biblioteca las distingue y «Ajusta
   await level.selectOption({ label: 'V2 · Al límite' })
   await expect(items).toHaveCount(20)
   await expect(items.first()).toContainText('V2 · Al límite')
+  // La cola las admite, las nombra igual y alterna las portadas.
+  await expect(page.locator('.queue-counts')).toContainText('20 variantes disponibles')
+  await page.getByRole('button', { name: 'Cola de publicación' }).click()
+  const next = page.locator('.queue-next .queue-current')
+  await expect(next).toContainText('V2 · Al límite')
+  const used = await next.locator('strong').innerText()
+  await page.getByRole('button', { name: 'Consumir', exact: true }).click()
+  await expect(page.locator('.queue-counts')).toContainText('19 variantes disponibles en cola, 1 consumida hoy')
+  await expect(next.locator('strong')).not.toHaveText(used)
 
   const name = await items.first().locator('strong').innerText()
   await items.first().click()
@@ -363,5 +377,17 @@ for (const theme of ['light', 'dark']) test.describe(`móvil, tema ${theme}`, ()
     // Al tocar fuera, el código vuelve a quedar fijo.
     await page.locator('.v2-cover p').tap()
     await expect(page.locator('.v2-frame')).toHaveAttribute('data-selected', 'false')
+
+    // En la ficha de la imagen, la ✕ sigue en la fila del título aunque el nombre sea largo.
+    await button(page, 'Guardar solo esta imagen').tap()
+    await page.getByRole('button', { name: 'Abrir variante 1', exact: true }).tap()
+    const card = page.getByRole('dialog')
+    await expect(card.getByRole('button', { name: 'Ajustar en V2' })).toBeEnabled()
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 780 })
+      const title = await card.getByRole('heading').boundingBox(), close = await card.getByRole('button', { name: 'Cerrar vista' }).boundingBox()
+      expect(close.x).toBeGreaterThanOrEqual(title.x + title.width)
+      expect(close.y + close.height / 2).toBeLessThan(title.y + title.height)
+    }
   })
 })

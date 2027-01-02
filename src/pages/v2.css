@@ -73,6 +73,9 @@
   .v2-make .auto-progress { margin: 0 0 .85rem; }
   .v2-make .auto-tip { margin-block: .6rem 1rem; }
   .v2 .v2-save { width: 100%; min-height: 3.1rem; }
+  /* En las fichas de la galería y de la Biblioteca. */
+  .v2-adjust { width: 100%; min-height: 2.9rem; display: inline-flex; justify-content: center; gap: .45rem; font-weight: 600; }
+  .variant-detail .v2-adjust { margin-top: .6rem; }
   .v2-link { color: var(--tint); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
   @media (min-width: 58rem) {
