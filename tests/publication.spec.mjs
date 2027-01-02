@@ -72,7 +72,22 @@ test('sesión de diez PNG limpios, recuperación tras recargar, consumo y nueva 
   await page.getByRole('link',{name:'Biblioteca'}).click()
   await expect(counts).toContainText('20 variantes disponibles en cola, 10 consumidas hoy',{timeout:20_000})
   await page.getByRole('button',{name:'Cola de publicación'}).click()
-  await expect(page.locator('.queue-next .queue-current')).toBeVisible()
+  // Todas las portadas comparten categoría. La cola sigue después de consumir una
+  // y el resto de la tanda da para otra sesión de diez.
+  const next = page.locator('.queue-next .queue-current')
+  await expect(next.locator('p')).toHaveText('afterlive')
+  const used = await next.locator('strong').textContent()
+  await page.getByRole('button',{name:'Consumir',exact:true}).click()
+  await expect(counts).toContainText('19 variantes disponibles en cola, 11 consumidas hoy')
+  await expect(next.locator('p')).toHaveText('afterlive')
+  await expect(next.locator('strong')).not.toHaveText(used)
+  await expect(page.locator('.queue-upcoming button')).toHaveCount(4)
+  await page.getByRole('button',{name:'Preparar sesión'}).click()
+  await expect(page.locator('.queue-files li')).toHaveCount(10,{timeout:10_000})
+  await expect(counts).toContainText('9 variantes disponibles en cola, 11 consumidas hoy · 10 reservadas')
+  await page.getByRole('button',{name:'Consumir en sesión'}).click()
+  await expect(page.locator('.queue-files li')).toHaveCount(9)
+  await expect(page.getByRole('button',{name:'Consumir en sesión'})).toBeEnabled()
 })
 
 test('móvil, fallo binario sin reserva parcial, recomendación siguiente y compartir solo tras tocar', async ({page}) => {

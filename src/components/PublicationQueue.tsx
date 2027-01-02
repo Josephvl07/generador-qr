@@ -82,7 +82,7 @@ function Recommendation({ data, queue, preview }: { data: QueueSnapshot; queue: 
         </button>)}
       </div>}
     </> : <p className="queue-empty">{data.available
-      ? 'No hay variantes compatibles. Genera un lote con otras categorías y fondos.'
+      ? 'No hay variantes compatibles. Genera un lote con portadas distintas.'
       : data.reserved ? 'Las variantes restantes están reservadas en tus sesiones.'
         : 'Tu cola está vacía. Genera otro lote para añadir variantes.'}</p>}
   </section>
@@ -289,7 +289,7 @@ export function PublicationQueue({ ownerId, revision, preview }: { ownerId: stri
               <Recommendation data={data} queue={queue} preview={preview} />
               <Activity data={data} />
             </div>
-            <p className="queue-rules">La cola prioriza el nivel que lleva más tiempo sin usarse y la variante más antigua disponible. Evita repetir las últimas 3 categorías y los últimos 5 fondos.</p>
+            <p className="queue-rules">La cola prioriza el nivel que lleva más tiempo sin usarse y la variante más antigua disponible. Evita repetir los últimos 5 fondos. En las imágenes sin portada de afterlive, también las últimas 3 categorías.</p>
             <QueueSessions data={data} queue={queue} />
           </>}
           {!data && !error && <LoaderCircle size={20} className="animate-spin" aria-label="Cargando cola" />}

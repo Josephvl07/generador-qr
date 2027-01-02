@@ -8,6 +8,10 @@ const other = randomUUID()
 const categories = ['paisajes', 'comida', 'plantas', 'cielos', 'texturas', 'urbano']
 const levels = ['Conservador', 'Medio', 'Agresivo']
 const ids = rows => rows.map(row => row.id)
+const cover = n => 'afterlive-' + n
+// Como en la app, una tanda usa todas las portadas antes de repetir y un solo nivel.
+const covers = (total, size, level = 'Medio') =>
+  Array.from({ length: size }, (_, i) => ['afterlive', cover(i % total + 1), level])
 
 test('Cola de publicación en PostgreSQL', async t => {
   const { db, query, login, rpc } = await queueDatabase(owner, other)
@@ -272,5 +276,135 @@ test('Cola de publicación en PostgreSQL', async t => {
     assert.equal(after.available, 15)
     assert.equal(after.today, 10)
     assert.ok(ids(fresh).includes(after.next.id))
+  })
+
+  // Ninguna ventana de seis usos puede repetir fondo. Las categorías ajenas a
+  // afterlive tampoco pueden repetirse en una ventana de cuatro.
+  function rested(rows) {
+    for (const [i, row] of rows.entries()) {
+      assert.ok(!rows.slice(Math.max(0, i - 5), i).some(item => item.asset_id === row.asset_id))
+      if (row.categoria === 'afterlive') continue
+      assert.ok(!rows.slice(Math.max(0, i - 3), i).some(item => item.categoria === row.categoria))
+    }
+  }
+
+  await scenario('con solo portadas de afterlive siempre hay una siguiente y ninguna repite entre las cinco últimas', async () => {
+    await batch(covers(7, 20, 'Medio'))
+    await batch(covers(7, 20, 'Agresivo'))
+    const used = []
+    let state = await rpc()
+    while (state.next) {
+      used.push(state.next)
+      assert.ok(used.length <= 40)
+      state = await consume(state.next.id)
+      if (used.length === 1) {
+        assert.notEqual(state.next, null)
+        assert.notEqual(state.next.asset_id, used[0].asset_id)
+        assert.equal(state.upcoming.length, 4)
+      }
+    }
+    rested(used)
+    assert.equal(used.length, 40)
+    assert.equal(new Set(ids(used)).size, 40)
+    assert.equal(state.available, 0)
+  })
+
+  await scenario('con menos de seis portadas la cola espera en lugar de relajar los cinco últimos fondos', async () => {
+    const rows = await batch(covers(5, 20))
+    assert.deepEqual(ids(await plan(5)), ids(rows.slice(0, 5)))
+    assert.ok((await plan(10)).length < 10)
+    for (const row of rows.slice(0, 5)) await consume(row.id)
+    const state = await rpc()
+    assert.equal(state.available, 15)
+    assert.equal(state.next, null)
+    await reject(() => consume(rows[5].id))
+    // Una sexta portada vuelve a dar salida a las anteriores.
+    const [sixth] = await batch([['afterlive', cover(6)]])
+    assert.equal((await rpc()).next.id, sixth.id)
+    assert.equal((await consume(sixth.id)).next.id, rows[5].id)
+  })
+
+  for (const total of [6, 7, 10, 20]) await scenario('una tanda de veinte con ' + total + ' portadas da para dos sesiones de diez', async () => {
+    await batch(covers(total, 20))
+    const used = []
+    for (const round of [1, 2]) {
+      const session = randomUUID(), rows = await plan(10)
+      assert.equal(rows.length, 10)
+      let state = await reserve(session, rows)
+      assert.equal(state.reserved, 10)
+      for (const row of rows) {
+        assert.equal(state.sessions[0].items[0].eligible, true)
+        state = await consume(row.id, session)
+      }
+      used.push(...rows)
+      assert.equal(state.today, round * 10)
+      assert.equal(state.next === null, round === 2)
+    }
+    rested(used)
+    assert.equal(new Set(ids(used)).size, 20)
+  })
+
+  await scenario('dos sesiones de portadas pueden alternarse mientras no repitan un fondo reciente', async () => {
+    await batch([...covers(6, 6), ['afterlive', cover(1)], ...[7, 8, 9].map(n => ['afterlive', cover(n)])])
+    const a = randomUUID(), b = randomUUID()
+    const first = await plan(6)
+    await reserve(a, first)
+    const second = await plan(4)
+    await reserve(b, second)
+    assert.equal(first[0].asset_id, second[0].asset_id)
+    let state = await consume(first[0].id, a)
+    assert.equal(state.sessions.find(item => item.id === b).items[0].eligible, false)
+    await reject(() => consume(second[0].id, b))
+    for (const row of first.slice(1)) state = await consume(row.id, a)
+    assert.equal(state.sessions.find(item => item.id === b).items[0].eligible, true)
+    for (const row of second) state = await consume(row.id, b)
+    assert.equal(state.today, 10)
+  })
+
+  await scenario('las demás categorías conservan su descanso cuando se mezclan con portadas', async () => {
+    const rows = await batch([
+      ['paisajes', 'a'], ['paisajes', 'b'], ['afterlive', cover(1)], ['afterlive', cover(2)], ['afterlive', cover(3)],
+      ['texturas', 'c'], ['texturas', 'd'], ['afterlive', cover(1)], ['afterlive', cover(4)], ['afterlive', cover(5)],
+    ])
+    // La segunda foto de Paisajes y la de Texturas esperan tres usos aunque entre
+    // medias solo haya portadas. La primera portada vuelve tras cinco usos.
+    const expected = [0, 2, 3, 4, 1, 5, 8, 7, 9, 6].map(i => rows[i])
+    assert.deepEqual(ids(await plan(10)), ids(expected))
+    for (const row of expected) {
+      assert.equal((await rpc()).next.id, row.id)
+      await consume(row.id)
+    }
+    rested(expected)
+    // Después de Texturas, otra foto de esa categoría sigue bloqueada y una portada no.
+    await batch([['texturas', 'e']])
+    assert.equal((await rpc()).next, null)
+    const [fresh] = await batch([['afterlive', cover(6)]])
+    assert.equal((await rpc()).next.id, fresh.id)
+  })
+
+  await scenario('una sesión sin portadas sigue exigiendo cuatro categorías y las portadas completan las que falten', async () => {
+    await batch(Array.from({ length: 12 }, (_, i) => [categories[i % 3]]))
+    assert.equal((await plan(10)).length, 3)
+    await query('delete from public.generations where categoria = $1', [categories[2]])
+    assert.equal((await plan(10)).length, 2)
+    // Cada portada cuenta por separado. Cuatro bastan para alternar las otras dos categorías.
+    await batch(covers(4, 4))
+    const rows = await plan(10)
+    assert.equal(rows.length, 10)
+    rested(rows)
+    assert.equal(rows.filter(row => row.categoria === 'afterlive').length, 4)
+  })
+
+  await scenario('la migración de portadas conserva los permisos y la seguridad de las funciones', async () => {
+    await db.exec('reset role')
+    const { rows } = await query(`
+      select p.proname as name, p.prosecdef as definer, p.provolatile as volatility, p.proconfig as config,
+        has_function_privilege('anon', p.oid, 'execute') as anon,
+        has_function_privilege('authenticated', p.oid, 'execute') as authenticated
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'qr_private' order by p.proname`)
+    assert.deepEqual(rows, ['eligible', 'plan'].map(name => ({
+      name, definer: false, volatility: 's', config: ['search_path=""'], anon: false, authenticated: true,
+    })))
   })
 })

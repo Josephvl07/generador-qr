@@ -36,9 +36,9 @@ export async function queueDatabase(owner, other) {
   await query('insert into public.qr_owner(user_id) values ($1)', [owner])
   for (const file of ['02-generations.sql', '03-cloud.sql', '04-express.sql']) await db.exec(await migrate(file))
   const files = await readdir(new URL('../supabase/migrations/', import.meta.url))
-  const queue = files.filter(name => name.endsWith('_publication_queue.sql'))
-  assert.equal(queue.length, 1)
-  await db.exec(await migrate('migrations/' + queue[0]))
+  const queue = files.filter(name => /_(publication_queue|queue_afterlive)\.sql$/.test(name)).sort()
+  assert.equal(queue.length, 2)
+  for (const name of queue) await db.exec(await migrate('migrations/' + name))
 
   async function rpc(action = 'status', { count = 10, id, label, session, expected, zone = 'UTC' } = {}) {
     const result = await query(`
