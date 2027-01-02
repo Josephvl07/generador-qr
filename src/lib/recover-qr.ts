@@ -20,7 +20,10 @@ function scan(source:ImageBitmap|OffscreenCanvas,width:number) {
 async function decode(blob:Blob) {
   const image = await createImageBitmap(blob)
   try {
-    for (const size of [250,200,Math.min(600,image.width)]) {
+    // En los PNG antiguos, el reescalado puede perder módulos finos. Probar también
+    // la resolución original y escalas intermedias si fallan las lecturas habituales.
+    const sizes = image.width > 600 ? [250,200,600,384,512,768,image.width] : [250,200,image.width]
+    for (const size of sizes) {
       const data = scan(image,size)
       if (data?.length) return data
     }

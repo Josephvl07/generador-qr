@@ -1,10 +1,14 @@
 import { test, expect } from '@playwright/test'
 import { build, preview } from 'vite'
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 
-test('la compilación reabre el generador sin red solo con la sesión ya autorizada', async ({ page, context }) => {
+const outDir = '.tmp/offline-test'
+const origin = 'http://127.0.0.1:5194'
+const user = { id: 'a6c8556a-b538-4374-8bff-27811d4b3b76', email: 'demo@qr.test', role: 'authenticated' }
+let server
+
+test.beforeAll(async () => {
   test.setTimeout(60_000)
-  const outDir = '.tmp/offline-test'
   await build({
     logLevel: 'error', build: { outDir },
     define: {
@@ -12,17 +16,29 @@ test('la compilación reabre el generador sin red solo con la sesión ya autoriz
       'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('demo-local'),
     },
   })
-  // Reproducir el worker anterior que atrapaba las navegaciones a /, incluido /#portadas.
+  // El fragmento no llega al worker. La copia antigua de / también responde a /#generador.
   await writeFile(outDir+'/old.js', `
+    self.addEventListener('install', event => event.waitUntil((async () => {
+      const cache = await caches.open('generador-qr-static-legacy')
+      await cache.put('/', new Response('<h1>Versión anterior</h1><button>Generar lote · 15 PNG</button>', {
+        headers:{ 'Content-Type':'text/html; charset=utf-8' }
+      }))
+    })()))
     self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
     self.addEventListener('fetch', event => {
-      if (new URL(event.request.url).pathname === '/') event.respondWith(new Response('Versión anterior'))
+      const url = new URL(event.request.url)
+      if (url.origin === location.origin && url.pathname === '/') {
+        event.respondWith(caches.open('generador-qr-static-legacy').then(async cache =>
+          (await cache.match('/')) || fetch(event.request)))
+      }
     })
   `)
   await writeFile(outDir+'/old.html','<!doctype html><title>Instalación anterior</title>')
-  const server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 5194, strictPort: true } })
-  try {
-    const user = { id: 'a6c8556a-b538-4374-8bff-27811d4b3b76', email: 'demo@qr.test', role: 'authenticated' }
+  server = await preview({ build: { outDir }, preview: { host: '127.0.0.1', port: 5194, strictPort: true } })
+})
+test.afterAll(async () => { await server?.close() })
+
+test.beforeEach(async ({ page }) => {
     await page.route('https://auth.qr.test/**', async route => {
       if (route.request().url().includes('/qr_covers')) return route.fulfill({json:[]})
       if (route.request().url().includes('/qr-covers')) return route.fulfill({json:{added:0}})
@@ -32,13 +48,49 @@ test('la compilación reabre el generador sin red solo con la sesión ya autoriz
         expires_in: 3600, user,
       } : [{ user_id: user.id }] })
     })
-    const origin = 'http://127.0.0.1:5194'
     await page.goto(origin+'/old.html')
     await page.evaluate(async () => {
       await navigator.serviceWorker.register('/old.js')
       await navigator.serviceWorker.ready
     })
     await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/old.js'))
+})
+
+test('en escritorio /generador/ supera la caché de 15 imágenes y vuelve a abrir con la sesión sin red', async ({ page, context }) => {
+  await page.setViewportSize({width:1920,height:945})
+  // GitHub Pages requiere el archivo físico, aunque Vite pueda aplicar una redirección de SPA.
+  expect(await readFile(outDir+'/generador/index.html','utf8')).toEqual(await readFile(outDir+'/index.html','utf8'))
+  await page.goto(origin+'/#generador')
+  await expect(page.getByRole('button',{name:'Generar lote · 15 PNG'})).toBeVisible()
+  await page.goto(origin+'/generador/')
+  await expect(page.getByRole('navigation')).toHaveCount(0)
+  await page.getByLabel('Correo electrónico').fill(user.email)
+  await page.getByLabel('Contraseña', { exact:true }).fill('solo-local')
+  await page.getByRole('button',{name:'Iniciar sesión'}).click()
+  const button = name=>page.getByRole('button',{name,exact:true})
+  async function currentGenerator() {
+    await expect(page.getByRole('heading',{name:'Genera 20 imágenes con tu QR'})).toBeVisible()
+    await expect(button('Subir QR y generar 20 imágenes')).toBeEnabled()
+    await expect(button('Mis QR')).toBeEnabled()
+    await expect(button('Agregar portada')).toBeVisible()
+    await expect(button('Extreme')).toBeVisible()
+    await expect(button('Generar lote · 15 PNG')).toHaveCount(0)
+  }
+  await currentGenerator()
+  await button('Extreme').click()
+  await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/offline.js'))
+  await page.waitForFunction(async()=>(await navigator.serviceWorker.getRegistration())?.active?.state==='activated')
+  await context.setOffline(true)
+  await page.reload()
+  await currentGenerator()
+  await page.goto(origin+'/generador/')
+  await currentGenerator()
+  await expect(button('Extreme')).toHaveAttribute('aria-pressed','true')
+  await expect(button('Cerrar sesión')).toBeVisible()
+})
+
+test('la compilación reabre el generador sin red solo con la sesión ya autorizada', async ({ page, context }) => {
+    test.setTimeout(60_000)
     await page.goto(origin+'/#portadas')
     await expect(page.locator('body')).toContainText('Versión anterior')
     await page.goto(origin+'/portadas/')
@@ -86,5 +138,4 @@ test('la compilación reabre el generador sin red solo con la sesión ya autoriz
     await page.reload()
     await expect(page.getByRole('alert')).toContainText('Conéctate')
     await expect(page.getByText('Cerrar sesión')).toHaveCount(0)
-  } finally { await server.close() }
 })

@@ -52,6 +52,7 @@ jobs:
           NODE
           npm run build
           test -s dist/index.html
+          cmp dist/index.html dist/generador/index.html
           cmp dist/index.html dist/portadas/index.html
           cmp dist/index.html dist/disenador/index.html
           test "$(cat dist/CNAME)" = 'qr.pecesito67.com'

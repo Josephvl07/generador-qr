@@ -10,9 +10,12 @@ const offline: Plugin = {
   generateBundle(_, bundle) {
     const html = bundle['index.html']
     if (html?.type !== 'asset') throw new Error('Falta el HTML de entrada de Generador QR.')
-    this.emitFile({ type:'asset', fileName:'portadas/index.html', source:html.source })
-    this.emitFile({ type:'asset', fileName:'disenador/index.html', source:html.source })
-    const assets = ['/', '/marca.svg', ...Object.keys(bundle)
+    const routes = ['generador', 'portadas', 'disenador']
+    for (const route of routes) {
+      this.emitFile({ type:'asset', fileName:route+'/index.html', source:html.source })
+    }
+    const pages = ['/', '/index.html', ...routes.flatMap(route=>['/'+route,'/'+route+'/','/'+route+'/index.html'])]
+    const assets = ['/marca.svg', ...Object.keys(bundle)
       .filter(path => path.startsWith('assets/')).map(path => '/' + path)]
     const entry = Object.keys(bundle).find(path => path.startsWith('assets/index-') && path.endsWith('.js'))
     this.emitFile({
@@ -21,10 +24,15 @@ const offline: Plugin = {
       source: `
 const name = ${JSON.stringify('generador-qr-static-' + entry)}
 const paths = ${JSON.stringify(assets)}
+const pages = ${JSON.stringify(pages)}
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(name)
     await cache.addAll(paths.map(path => new Request(path, {cache:'reload'})))
+    // Asociar los archivos a su propio HTML aunque la portada del CDN aún sea la anterior.
+    await cache.put('/',new Response(${JSON.stringify(String(html.source))}, {
+      headers: { 'Content-Type':'text/html; charset=utf-8' }
+    }))
     await self.skipWaiting()
   })())
 })
@@ -39,10 +47,9 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url)
   if (event.request.method !== 'GET' || url.origin !== location.origin) return
-  const page = ['/', '/index.html', '/portadas', '/portadas/', '/portadas/index.html',
-    '/disenador','/disenador/','/disenador/index.html'].includes(url.pathname)
+  const page = pages.includes(url.pathname)
   const path = page ? '/' : url.pathname
-  if (!paths.includes(path) && !path.startsWith('/assets/')) return
+  if (!page && !paths.includes(path) && !path.startsWith('/assets/')) return
   event.respondWith((async () => {
     if (page) {
       try {
@@ -50,7 +57,7 @@ self.addEventListener('fetch', event => {
         if (live.ok) return live
       } catch { /* Abrir la última versión completa si el servidor no responde. */ }
     }
-    const cached = paths.includes(path) ? await (await caches.open(name)).match(path) : await caches.match(path)
+    const cached = page || paths.includes(path) ? await (await caches.open(name)).match(path) : await caches.match(path)
     return cached || fetch(event.request)
   })())
 })

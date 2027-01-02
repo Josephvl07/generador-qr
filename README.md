@@ -12,6 +12,8 @@ La interfaz sigue el tema del sistema hasta que elijas **Modo oscuro** o **Modo 
 
 ## Generación automática de 20 imágenes
 
+Si Chrome muestra la pantalla antigua de 15 PNG, abre [el generador actualizado](https://qr.pecesito67.com/generador/) con conexión. Esta ruta evita la copia antigua de la página principal. También puedes pulsar **Ctrl + Mayús + R** en escritorio cuando no haya un lote en curso. Se conservan la sesión, las preferencias y los archivos locales.
+
 **Generador → Original** abre en automático. Basta con el QR original en PNG de al menos 300 × 300 px. La pestaña **Diseñador QR** es independiente. Ambas versiones usan la misma Biblioteca privada.
 
 1. Elige el camuflaje. **Conservador** prioriza la visibilidad, **Medio** equilibra visibilidad y mezcla con el fondo, **Agresivo** integra la tinta en la foto y **Extreme** aumenta la transparencia. El nivel inicial es Medio y el navegador recuerda el último elegido para esa cuenta.
